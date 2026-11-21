@@ -57,7 +57,7 @@ function el(tag, attrs = {}, children = []) {
 // window keeps rendering but stops accepting focus/typing until it is
 // blurred and refocused), and prompt() isn't implemented at all. These
 // promise-based modals replace all three.
-function uiDialog({ message, okText = 'باشه', cancelText = null, input = null, danger = false }) {
+function uiDialog({ message, okText = 'باشه', cancelText = null, extraText = null, input = null, danger = false }) {
   return new Promise((resolve) => {
     const prevFocus = document.activeElement;
     const overlay = el('div', { class: 'modal-overlay' });
@@ -65,7 +65,9 @@ function uiDialog({ message, okText = 'باشه', cancelText = null, input = nul
     const field = input !== null ? el('input', { type: input.type || 'text', class: 'modal-input', value: input.value || '', placeholder: input.placeholder || '' }) : null;
     const okBtn = el('button', { class: `btn ${danger ? 'danger-solid' : 'primary'}` }, okText);
     const cancelBtn = cancelText ? el('button', { class: 'btn ghost' }, cancelText) : null;
-    const box = el('div', { class: 'modal-box', role: 'dialog' }, [msg, field, el('div', { class: 'modal-actions' }, [okBtn, cancelBtn])]);
+    // a third choice resolves to 'extra'
+    const extraBtn = extraText ? el('button', { class: 'btn ghost' }, extraText) : null;
+    const box = el('div', { class: 'modal-box', role: 'dialog' }, [msg, field, el('div', { class: 'modal-actions' }, [okBtn, cancelBtn, extraBtn])]);
     overlay.appendChild(box);
 
     const done = (value) => {
@@ -80,6 +82,7 @@ function uiDialog({ message, okText = 'باشه', cancelText = null, input = nul
     };
     okBtn.addEventListener('click', () => done(field ? field.value : true));
     if (cancelBtn) cancelBtn.addEventListener('click', () => done(field ? null : false));
+    if (extraBtn) extraBtn.addEventListener('click', () => done('extra'));
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(overlay);
     (field || okBtn).focus();
@@ -784,7 +787,31 @@ async function wireUpdateTab() {
   document.getElementById('app-releases').addEventListener('click', () => window.aether.openReleases());
   const autoCheck = document.getElementById('ui-auto-update-check');
   const beta = document.getElementById('ui-update-beta');
-  window.aether.getProfiles().then(({ ui }) => { autoCheck.checked = ui.autoUpdateCheck !== false; beta.checked = !!ui.updateBeta; });
+  const notify = document.getElementById('ui-update-notify');
+  window.aether.getProfiles().then(({ ui }) => { autoCheck.checked = ui.autoUpdateCheck !== false; beta.checked = !!ui.updateBeta; notify.checked = ui.updateNotify !== false; });
+  notify.addEventListener('change', () => window.aether.setUiPrefs({ updateNotify: notify.checked }));
+
+  // a known newer version: a dot on More and a row at the top of More until it is installed
+  const banner = document.getElementById('update-banner');
+  const current = await window.aether.getAppVersion();
+  const newer = (a, b) => { const p = (v) => String(v).split('.').map((x) => parseInt(x, 10) || 0); const [x, y] = [p(a), p(b)]; for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+  const paintBadge = (latest) => {
+    const on = !!latest && newer(latest, current);
+    document.querySelector('.bottom-nav .nav-item[data-tab="more"]').classList.toggle('has-dot', on);
+    banner.hidden = !on;
+    if (on) banner.textContent = `✨ نسخه‌ی جدید ${latest}: به‌روزرسانی`;
+  };
+  paintBadge((await window.aether.getProfiles()).ui.updateLatest);
+  const openUpdateTab = () => {
+    document.querySelector('.bottom-nav .nav-item[data-tab="more"]').click();
+    document.querySelector('.subnav [data-tab="update"]').click();
+  };
+  window.aether.onOpenUpdate(openUpdateTab);
+  banner.addEventListener('click', async () => {
+    openUpdateTab();
+    if (await window.aether.checkAppUpdate()) window.aether.downloadAppUpdate();
+  });
+  const askedThisRun = new Set();
   autoCheck.addEventListener('change', () => window.aether.setUiPrefs({ autoUpdateCheck: autoCheck.checked }));
   beta.addEventListener('change', () => window.aether.setUiPrefs({ updateBeta: beta.checked }));
   let portable = false;
@@ -801,13 +828,14 @@ async function wireUpdateTab() {
       const mb = i.size ? ` · ${(i.size / 1048576).toFixed(1)} MB` : '';
       notesEl.textContent = `${i.name || ''}${i.prerelease ? ' (آزمایشی)' : ''}${mb}\n\n${i.notes || ''}`.trim();
       notesEl.style.display = '';
-      // a check on startup: ask once per version
-      if (data.quiet) {
-        const seen = (await window.aether.getProfiles()).ui.updateSeen;
-        if (seen !== i.version) {
-          await window.aether.setUiPrefs({ updateSeen: i.version });
-          if (await uiConfirm(`نسخه‌ی جدید GozarVpn آماده است: ${i.version}\n\nالان دانلود شود؟ (بیشتر › به‌روزرسانی)`)) window.aether.downloadAppUpdate();
-        }
+      paintBadge(i.version);
+      // automatic check: asked once per app start, unless "don't show again" was chosen for this version
+      if (data.quiet && !askedThisRun.has(i.version) && (await window.aether.getProfiles()).ui.updateSkip !== i.version) {
+        askedThisRun.add(i.version);
+        const r = await uiDialog({ message: `نسخه‌ی جدید GozarVpn آمده: ${i.version}
+
+الان دانلود و نصب شود؟`, okText: 'دانلود و نصب', cancelText: 'بعداً', extraText: 'برای این نسخه دیگر نشان نده' });
+        if (r === true) { openUpdateTab(); window.aether.downloadAppUpdate(); } else if (r === 'extra') await window.aether.setUiPrefs({ updateSkip: i.version });
       }
     }
     const progressWrap = document.getElementById('app-progress');

@@ -157,6 +157,32 @@ class GozarVpnService : VpnService() {
         }.apply { isDaemon = true }.start()
     }
 
+    /* --------------------------- update notice --------------------------- */
+
+    @Volatile private var updateChecking = false
+    @Volatile private var updateTried = 0L
+
+    /** While the VPN runs, GitHub is asked at most every 12 h; a new version gets a status-bar notice. */
+    private fun maybeCheckUpdate() {
+        val repo = Repo.get(applicationContext)
+        val s = repo.state.value.settings
+        val now = System.currentTimeMillis()
+        if (updateChecking || !s.autoUpdateCheck || !s.updateNotify) return
+        if (now - s.updateLastCheck < app.gozarvpn.android.data.AppUpdate.BACKGROUND_CHECK_MS && now >= s.updateLastCheck) return
+        // a failed try (GitHub unreachable, VPN paused) waits half an hour, not 15 s
+        if (now - updateTried < app.gozarvpn.android.data.AppUpdate.CHECK_EVERY_MS && now >= updateTried) return
+        updateTried = now
+        updateChecking = true
+        Thread {
+            runCatching { app.gozarvpn.android.data.AppUpdate.check(applicationContext, _state.value.socksPort, s.updateBeta) }.onSuccess { f ->
+                app.gozarvpn.android.data.AppUpdate.found.value = f
+                repo.updateSettings { it.copy(updateLatest = f?.version ?: "", updateLastCheck = System.currentTimeMillis()) }
+                if (f != null) app.gozarvpn.android.data.AppUpdate.notifyNew(applicationContext, f.version)
+            }
+            updateChecking = false
+        }.apply { isDaemon = true; name = "update-check" }.start()
+    }
+
     /* ----------------------------- data usage ----------------------------- */
 
     @Volatile private var recorderOn = false
@@ -191,6 +217,7 @@ class GozarVpnService : VpnService() {
                 tun = now
                 log.add(usageEngine, nd, nu, td, tu)
                 if (System.currentTimeMillis() - lastSave >= 60_000) { runCatching { log.flush() }; lastSave = System.currentTimeMillis() }
+                maybeCheckUpdate()
             }
             while (recorderOn) {
                 runCatching { Thread.sleep(15_000) }

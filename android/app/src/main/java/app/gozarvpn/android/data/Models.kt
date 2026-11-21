@@ -124,6 +124,9 @@ data class Settings(
     /** Last time GitHub was asked (millis), and the newest version found then if it was newer than the app. */
     val updateLastCheck: Long = 0,
     val updateLatest: String = "",
+    /** A status-bar notice for a new version (also checked while the VPN runs), and the version it was last shown for. */
+    val updateNotify: Boolean = true,
+    val updateNotified: String = "",
 )
 
 @Serializable

@@ -136,5 +136,6 @@ contextBridge.exposeInMainWorld('aether', {
   onTunStatus: (cb) => ipcRenderer.on('tun:status', (_e, data) => cb(data)),
   onTunnelVerify: (cb) => ipcRenderer.on('tunnel:verify', (_e, data) => cb(data)),
   onCoreUpdateProgress: (cb) => ipcRenderer.on('core-update:progress', (_e, data) => cb(data)),
-  onAppUpdateStatus: (cb) => ipcRenderer.on('app-update:status', (_e, data) => cb(data))
+  onAppUpdateStatus: (cb) => ipcRenderer.on('app-update:status', (_e, data) => cb(data)),
+  onOpenUpdate: (cb) => ipcRenderer.on('app:openUpdate', () => cb())
 });

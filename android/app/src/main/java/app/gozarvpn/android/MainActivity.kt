@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleIntent(intent)
         setContent {
             GozarTheme {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -42,6 +43,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** The "new version" notice was tapped: open More, where the update row is. */
+    private fun handleIntent(i: Intent?) {
+        if (i?.getBooleanExtra(AppUpdate.EXTRA_OPEN_UPDATE, false) == true) { AppUpdate.openUpdate.value = true; i.removeExtra(AppUpdate.EXTRA_OPEN_UPDATE) }
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +65,8 @@ class MainActivity : ComponentActivity() {
         var tab by remember { mutableIntStateOf(0) }
         val snackbar = remember { SnackbarHostState() }
 
+        val openUpdate by AppUpdate.openUpdate.collectAsStateWithLifecycle()
+        LaunchedEffect(openUpdate) { if (openUpdate) { tab = 3; AppUpdate.openUpdate.value = false } }
         LaunchedEffect(message) {
             message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
         }
@@ -69,7 +82,7 @@ class MainActivity : ComponentActivity() {
             lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 val s0 = vm.repo.state.value.settings
                 // the version once found is installed now: no badge any more
-                if (s0.updateLatest.isNotEmpty() && !AppUpdate.hasNewer(s0.updateLatest, installed)) vm.repo.updateSettings { it.copy(updateLatest = "") }
+                if (s0.updateLatest.isNotEmpty() && !AppUpdate.hasNewer(s0.updateLatest, installed)) { vm.repo.updateSettings { it.copy(updateLatest = "") }; AppUpdate.clearNotice(this@MainActivity) }
                 if (s0.autoUpdateCheck && AppUpdate.needsCheck(s0.updateLastCheck, System.currentTimeMillis())) {
                     kotlinx.coroutines.delay(5000)
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -81,7 +94,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val s = vm.repo.state.value.settings
-                if (!promptShown && s.autoUpdateCheck && AppUpdate.shouldPrompt(s.updateLatest, installed, s.updateSkip)) prompt = s.updateLatest
+                if (!promptShown && s.autoUpdateCheck && AppUpdate.shouldPrompt(s.updateLatest, installed, s.updateSkip)) {
+                    prompt = s.updateLatest
+                    // seen in the app already: no status-bar notice for it later
+                    if (s.updateNotified != s.updateLatest) vm.repo.updateSettings { it.copy(updateNotified = s.updateLatest) }
+                }
             }
         }
 
@@ -152,7 +169,7 @@ class MainActivity : ComponentActivity() {
             version = p,
             notes = AppUpdate.found.collectAsStateWithLifecycle().value?.takeIf { it.version == p }?.notes.orEmpty(),
             onUpdate = { promptShown = true; prompt = null; AppUpdate.startDownload.value = true; tab = 3 },
-            onLater = { skip -> promptShown = true; prompt = null; if (skip) vm.repo.updateSettings { it.copy(updateSkip = p) } },
+            onLater = { skip -> promptShown = true; prompt = null; if (skip) { vm.repo.updateSettings { it.copy(updateSkip = p) }; AppUpdate.clearNotice(this@MainActivity) } },
         )
     }
 }

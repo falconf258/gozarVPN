@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen, clipboard, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, screen, clipboard, safeStorage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -48,6 +48,41 @@ const bundledExe = path.join(process.resourcesPath || path.join(__dirname, '..',
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
+}
+
+/*
+ * Second guard: Chromium's lock cannot reach a copy that runs as administrator (TUN mode), so a
+ * normal double-click used to open another window next to it. Each running copy also listens on a
+ * per-user named pipe (gone as soon as the process ends, so a crash leaves no stale lock).
+ */
+const INSTANCE_PIPE = String.raw`\\.\pipe\gozarvpn-` + `${crypto.createHash('sha1').update(app.getPath('userData')).digest('hex').slice(0, 12)}`;
+let instanceServer = null;
+/** null = no other copy; 'shown' = it was asked to show its window; 'elevated' = it runs as admin and cannot be asked. */
+function findOtherInstance() {
+  return new Promise((resolve) => {
+    const c = require('net').connect(INSTANCE_PIPE);
+    const t = setTimeout(() => { c.destroy(); resolve('elevated'); }, 3000);
+    c.on('connect', () => { clearTimeout(t); c.end('show'); resolve('shown'); });
+    c.on('error', (e) => { clearTimeout(t); resolve(e.code === 'ENOENT' ? null : 'elevated'); });
+  });
+}
+function listenInstancePipe() {
+  if (instanceServer) return;
+  instanceServer = require('net').createServer((sock) => {
+    sock.on('data', () => showMainWindow());
+    sock.on('error', () => {});
+  });
+  instanceServer.on('error', () => { instanceServer = null; });
+  instanceServer.listen(INSTANCE_PIPE);
+}
+function closeInstancePipe() {
+  if (instanceServer) { try { instanceServer.close(); } catch { /* already closed */ } instanceServer = null; }
+}
+function showMainWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  if (!mainWindow.isVisible()) mainWindow.show();
+  mainWindow.focus();
 }
 
 const coreManager = new CoreManager();
@@ -134,7 +169,10 @@ async function ksDisarm(elevate = false) {
 let mainWindow = null;
 // updates of the app itself from GitHub Releases (direct, else through the running tunnel)
 const selfUpdater = new SelfUpdater({
-  send: (channel, payload) => send(channel, payload),
+  send: (channel, payload) => {
+    if (channel === 'app-update:status' && payload.phase === 'available' && payload.info) onUpdateFound(payload.info);
+    send(channel, payload);
+  },
   currentVersion: app.getVersion(),
   socks: () => anyLiveTunnelSocksAddress(),
   workDir: path.join(app.getPath('userData'), 'update'),
@@ -142,6 +180,26 @@ const selfUpdater = new SelfUpdater({
 });
 let trayCtl = null;
 let quitting = false;
+
+/**
+ * A newer version was found: remembered for the dot on More, and announced once per version with a
+ * Windows notification (not for a skipped version, and not when the person turned it off).
+ */
+function onUpdateFound(info) {
+  const ui = store.get('ui');
+  if (ui.updateLatest !== info.version) store.set('ui', { ...ui, updateLatest: info.version });
+  if (ui.autoUpdateCheck === false || ui.updateNotify === false || ui.updateSkip === info.version || ui.updateNotified === info.version) return;
+  if (!Notification.isSupported()) return;
+  store.set('ui', { ...store.get('ui'), updateNotified: info.version });
+  const n = new Notification({ title: `نسخه‌ی جدید GozarVpn آمد: ${info.version}`, body: 'برای دانلود و نصب کلیک کنید.' });
+  n.on('click', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show(); mainWindow.focus();
+    send('app:openUpdate');
+  });
+  n.show();
+}
 
 // --- Engine abstraction: GozarVpn can drive either the Aether/WARP core
 // or sing-box (VLESS/VMess/Trojan/Shadowsocks configs) as the active
@@ -783,11 +841,13 @@ function registerIpc() {
     if (systemProxy.applied) { try { await systemProxy.restore(); } catch { /* best-effort */ } }
     await ksDisarm();
     app.releaseSingleInstanceLock();
+    closeInstancePipe();
     require('child_process').execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', cmd], { windowsHide: true }, (err) => {
       if (err) {
         // UAC was declined — keep running unelevated.
         quitting = false;
         app.requestSingleInstanceLock();
+        listenInstancePipe();
         send('tun:status', { status: 'needs-admin', running: false, error: 'UAC declined' });
         return;
       }
@@ -1558,15 +1618,22 @@ function registerIpc() {
 app.on('second-instance', () => {
   // Someone tried to open a second copy — surface the existing window
   // instead of letting a duplicate process start.
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    if (!mainWindow.isVisible()) mainWindow.show();
-    mainWindow.focus();
-  }
+  showMainWindow();
 });
 
 app.whenReady().then(async () => {
+  // Windows shows notifications under this id (the installer's shortcut uses the same one)
+  if (process.platform === 'win32') app.setAppUserModelId('app.gozarvpn.desktop');
   if (!gotSingleInstanceLock) return; // already quitting, nothing to set up
+  const other = await findOtherInstance();
+  if (other) {
+    if (other === 'elevated') {
+      dialog.showMessageBoxSync({ type: 'info', title: 'GozarVpn', message: 'GozarVpn همین حالا باز است (با دسترسی مدیر).', detail: 'آن را از آیکن GozarVpn کنار ساعت ویندوز باز کنید.\n\nGozarVpn is already running as administrator. Open it from its icon next to the clock.' });
+    }
+    app.exit(0); // not app.quit(): before-quit would stop engines and the kill switch of the other copy
+    return;
+  }
+  listenInstancePipe();
   ensureCoreSeeded();
   wireCoreEvents();
   registerIpc();
@@ -1581,6 +1648,8 @@ app.whenReady().then(async () => {
   });
   openvpn.findOpenVpn(store.get('ui').openvpnExe).then((p) => { openvpnExe = p; });
   if (store.get('ui').autoUpdateCheck !== false) setTimeout(() => selfUpdater.check({ quiet: true }), 25000);
+  // the app often runs for days: ask again every 6 hours while it is open
+  setInterval(() => { if (store.get('ui').autoUpdateCheck !== false) selfUpdater.check({ quiet: true }); }, 6 * 3600e3);
   openvpn.killLeftovers(openvpnRunDir);
   // kill-switch rules left by a crash: remove them now if we can, else the UI offers the emergency button
   if (killSwitch.leftover()) {
@@ -1610,6 +1679,9 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
+  // a copy that never started (another one is running) must not touch the running copy's engines,
+  // proxy settings or kill-switch rules
+  if (!gotSingleInstanceLock) return;
   quitting = true;
   coreManager.stop();
   singboxManager.stop();

@@ -45,6 +45,12 @@ class AppUpdateTest {
         assertEquals(false, AppUpdate.shouldPrompt("0.14.0", "0.13.0", "0.14.0"))
         assertEquals(true, AppUpdate.shouldPrompt("0.15.0", "0.13.0", "0.14.0"))
         assertEquals(false, AppUpdate.shouldPrompt("0.14.0", "0.14.0", ""))
+        // the status-bar notice: once per version, never for a skipped or installed one
+        assertEquals(true, AppUpdate.shouldNotify("0.14.1", "0.14.0", "", ""))
+        assertEquals(false, AppUpdate.shouldNotify("0.14.1", "0.14.0", "", "0.14.1"))
+        assertEquals(false, AppUpdate.shouldNotify("0.14.1", "0.14.0", "0.14.1", ""))
+        assertEquals(true, AppUpdate.shouldNotify("0.15.0", "0.14.0", "", "0.14.1"))
+        assertEquals(false, AppUpdate.shouldNotify("0.14.1", "0.14.1", "", ""))
         // every open asks, except a reopen within half an hour (or if the clock went back)
         val t = 1_700_000_000_000L
         assertEquals(false, AppUpdate.needsCheck(t, t + 10 * 60_000L))

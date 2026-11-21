@@ -52,6 +52,47 @@ object AppUpdate {
     /** Offer it in a dialog, unless the user chose "don't show again" for exactly this version. */
     fun shouldPrompt(latest: String, installed: String, skipped: String) = hasNewer(latest, installed) && latest != skipped
 
+    /** While the VPN runs, the service asks GitHub at most this often (for the status-bar notice). */
+    const val BACKGROUND_CHECK_MS = 12 * 3600_000L
+
+    /** Post the notice only for a version newer than the app, not skipped and not already announced. */
+    fun shouldNotify(latest: String, installed: String, skipped: String, notified: String) =
+        shouldPrompt(latest, installed, skipped) && latest != notified
+
+    private const val CHANNEL = "updates"
+    private const val NOTICE_ID = 7101
+    const val EXTRA_OPEN_UPDATE = "open_update"
+    /** Set when the notice is tapped: the app opens on More, where the update row is. */
+    val openUpdate = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /** Status-bar notice "a new version is out", once per version; silently skipped without the permission. */
+    fun notifyNew(ctx: Context, version: String) {
+        val repo = Repo.get(ctx)
+        val s = repo.state.value.settings
+        val installed = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0"
+        if (!s.updateNotify || !shouldNotify(version, installed, s.updateSkip, s.updateNotified)) return
+        if (Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel(CHANNEL, "نسخه‌ی جدید برنامه", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val open = android.app.PendingIntent.getActivity(
+            ctx, 7101,
+            Intent(ctx, app.gozarvpn.android.MainActivity::class.java).putExtra(EXTRA_OPEN_UPDATE, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        nm.notify(NOTICE_ID, android.app.Notification.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle("نسخه‌ی جدید GozarVpn آمد: $version")
+            .setContentText("برای دانلود و نصب بزنید")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build())
+        repo.updateSettings { it.copy(updateNotified = version) }
+    }
+
+    /** The notice goes away once the version is installed or skipped. */
+    fun clearNotice(ctx: Context) = runCatching { ctx.getSystemService(android.app.NotificationManager::class.java).cancel(NOTICE_ID) }
+
     /** Shared between the launch check, the dialog and the update card. */
     val found = kotlinx.coroutines.flow.MutableStateFlow<Found?>(null)
     /** Set by the dialog's "update" button: the update card then downloads and installs. */

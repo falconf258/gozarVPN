@@ -56,13 +56,13 @@ private const val PRIVACY_FA = """
 • نشان دادن IP و کشور خروجی: صفحه‌ی trace کلودفلر، از داخل تونل.
 • لینک سابی که خودتان اضافه کرده‌اید، برای گرفتن و به‌روز کردن کانفیگ‌ها.
 • ساخت WARP رایگان: فقط وقتی دکمه‌اش را بزنید، یک اکانت WARP از کلودفلر گرفته می‌شود.
-• پیدا کردن نسخه‌ی جدید: هر بار که برنامه باز می‌شود (نه بیشتر از هر نیم ساعت یک بار) فقط شماره‌ی آخرین نسخه از صفحه‌ی Releaseهای همین پروژه در GitHub پرسیده می‌شود و هیچ چیز دیگری فرستاده نمی‌شود. اگر نمی‌خواهید، «بررسی خودکار» را در بیشتر › به‌روزرسانی برنامه خاموش کنید.
+• پیدا کردن نسخه‌ی جدید: هر بار که برنامه باز می‌شود (نه بیشتر از هر نیم ساعت یک بار)، و وقتی VPN وصل است هر ۱۲ ساعت یک بار، فقط شماره‌ی آخرین نسخه از صفحه‌ی Releaseهای همین پروژه در GitHub پرسیده می‌شود و هیچ چیز دیگری فرستاده نمی‌شود. اگر نمی‌خواهید، «بررسی خودکار» را در بیشتر › به‌روزرسانی برنامه خاموش کنید.
 • پل‌های تازه‌ی Tor (از GitHub) وقتی موتور Tor به پل نیاز دارد، و قوانین ایران (از jsDelivr) فقط وقتی دکمه‌ی به‌روزرسانی‌اش را بزنید.
 در هیچ‌کدام از این درخواست‌ها چیزی درباره‌ی شما یا کانفیگ‌هایتان فرستاده نمی‌شود.
 
 مجوزهایی که برنامه از اندروید می‌گیرد
 • VPN: کار اصلی برنامه همین است. اندروید یک بار از خودتان اجازه می‌گیرد.
-• سرویس پیش‌زمینه و اعلان: تا VPN روشن بماند و وضعیتش را در اعلان ببینید.
+• سرویس پیش‌زمینه و اعلان: تا VPN روشن بماند و وضعیتش را در اعلان ببینید، و وقتی نسخه‌ی جدید آمد یک بار خبرتان کند. بدون این اجازه هم برنامه کار می‌کند.
 • اینترنت و وضعیت شبکه: برای وصل شدن و فهمیدن اینکه وای‌فای یا دیتا عوض شده.
 • دیدن فهرست برنامه‌ها: فقط برای انتخاب برنامه‌ها در «تونل‌سازی انتخابی» و «همیشه مستقیم». این فهرست از گوشی بیرون نمی‌رود.
 • دسترسی استفاده (Usage access): فقط اگر «توقف خودکار» را روشن کنید و خودتان در تنظیمات اجازه بدهید، تا بفهمد کدام برنامه باز است.
@@ -88,13 +88,13 @@ Where the app itself connects
 • Showing your exit IP and country: Cloudflare's trace page, through the tunnel.
 • Subscription links you added, to fetch and refresh their configs.
 • Free WARP: only when you press its button, a WARP account is created at Cloudflare.
-• New versions: each time the app opens (not more than once every half hour) it asks this project's Releases page on GitHub for the latest version number, and nothing else is sent. Turn off "check automatically" under More › App update if you don't want that.
+• New versions: each time the app opens (not more than once every half hour), and every 12 hours while the VPN is on, it asks this project's Releases page on GitHub for the latest version number, and nothing else is sent. Turn off "check automatically" under More › App update if you don't want that.
 • Fresh Tor bridges (from GitHub) when the Tor engine needs them, and Iran rules (from jsDelivr) only when you press their update button.
 None of these requests send anything about you or your configs.
 
 Android permissions
 • VPN: the whole point of the app. Android asks you once.
-• Foreground service and notifications: keeps the VPN running and shows its status.
+• Foreground service and notifications: keeps the VPN running, shows its status, and tells you once when a new version is out. The app works without it too.
 • Internet and network state: to connect and notice when Wi-Fi or mobile data changes.
 • List of installed apps: only to pick apps for split tunnelling and "always direct". The list never leaves the phone.
 • Usage access: only if you turn on auto-pause and allow it yourself in Settings, so the app knows which app is open.

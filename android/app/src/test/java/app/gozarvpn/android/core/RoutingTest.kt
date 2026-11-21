@@ -26,6 +26,13 @@ class RoutingTest {
         assertEquals(listOf("fakeip", "local", "local", "fakeip"), dns)
     }
 
+    @Test fun pastedAddressesBecomeHosts() {
+        assertEquals(
+            listOf("baambank.ir", "Example.com", "foo.ir", "5.6.0.0/16", "2001:db8::1"),
+            SingboxConfig.entries("https://baambank.ir/\n*.Example.com\nfoo.ir:8443/x?y\n# note\n\n5.6.0.0/16\n2001:db8::1"),
+        )
+    }
+
     @Test fun customModeEndsDirect() {
         val cfg = Json.parseToJsonElement(SingboxConfig.forLocalSocks(1819, "app.gozarvpn.android", routing = SingboxConfig.Routing("custom", proxy = listOf("telegram.org")))).jsonObject
         assertEquals("direct", cfg["route"]!!.jsonObject["final"]!!.jsonPrimitive.content)

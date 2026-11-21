@@ -91,14 +91,12 @@ class MainActivity : ComponentActivity() {
                         promptShown = false // a fresh check may offer it again on this open
                         AppUpdate.found.value = f
                         vm.repo.updateSettings { it.copy(updateLatest = f?.version ?: "", updateLastCheck = System.currentTimeMillis()) }
+                        // a status-bar notice too, once per version (only from this check on open)
+                        if (f != null) AppUpdate.notifyNew(this@MainActivity, f.version)
                     }
                 }
                 val s = vm.repo.state.value.settings
-                if (!promptShown && s.autoUpdateCheck && AppUpdate.shouldPrompt(s.updateLatest, installed, s.updateSkip)) {
-                    prompt = s.updateLatest
-                    // seen in the app already: no status-bar notice for it later
-                    if (s.updateNotified != s.updateLatest) vm.repo.updateSettings { it.copy(updateNotified = s.updateLatest) }
-                }
+                if (!promptShown && s.autoUpdateCheck && AppUpdate.shouldPrompt(s.updateLatest, installed, s.updateSkip)) prompt = s.updateLatest
             }
         }
 

@@ -108,7 +108,7 @@ fun UpdateCard(vm: AppViewModel, app: AppState) {
         SettingSwitch("بررسی خودکار هنگام باز شدن برنامه", "هر بار که برنامه باز می‌شود آخرین نسخه را از GitHub می‌پرسد و اگر نسخه‌ی جدیدی باشد خبر می‌دهد", s.autoUpdateCheck) { v -> vm.repo.updateSettings { it.copy(autoUpdateCheck = v) } }
         // Android 13+: the notice needs the notifications permission; asked only when this is turned on
         val askNotify = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
-        SettingSwitch("اعلان نسخه‌ی جدید", "وقتی نسخه‌ی جدید بیاید، یک بار در نوار اعلان‌های گوشی خبر می‌دهد. وقتی VPN وصل است، هر ۱۲ ساعت یک بار هم بررسی می‌شود، حتی اگر برنامه را باز نکنید", s.updateNotify) { v ->
+        SettingSwitch("اعلان نسخه‌ی جدید", "وقتی موقع باز شدن برنامه نسخه‌ی جدیدی پیدا شود، یک بار هم در نوار اعلان‌های گوشی خبر می‌دهد", s.updateNotify) { v ->
             vm.repo.updateSettings { it.copy(updateNotify = v) }
             if (!v) AppUpdate.clearNotice(ctx)
             else if (android.os.Build.VERSION.SDK_INT >= 33 && ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)

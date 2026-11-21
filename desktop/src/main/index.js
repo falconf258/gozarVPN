@@ -572,9 +572,13 @@ async function handleSystemProxyForStatus(engine, manager, state) {
 async function applyRouting(manager, state, ui) {
   liveStats.start();
   send('tunnel:verify', { status: 'ok', mode: ui.tunMode ? 'tun' : 'proxy' });
-  if (ui.tunMode) {
-    await startTunOver(manager, state.address, ui);
-  } else if (ui.autoSystemProxy) {
+  if (ui.tunMode) await startTunOver(manager, state.address, ui);
+  else if (ui.autoSystemProxy) await enableSystemProxy(manager, state, ui);
+}
+
+/** System proxy for a running engine (state: address, httpAddress), through the Iran router when routing rules apply. */
+async function enableSystemProxy(manager, state, ui) {
+  {
     // with Iran routing, the system proxy points at the local router, which sends Iranian
     // sites direct and the rest to the engine (needs the sing-box core, as TUN does)
     const r = uiRouting();
@@ -615,13 +619,9 @@ async function applyRouting(manager, state, ui) {
 
 async function enableSystemProxyFallback(manager, socksAddr, ui) {
   if (!ui.autoSystemProxy || systemProxy.applied) return;
-  const httpAddr = activeManager().getState().httpAddress;
-  try {
-    await systemProxy.enable(socksAddr, ui.socksOnlySystemProxy ? null : httpAddr);
-    manager.log('warn', '[gui] به‌جای TUN، موقتاً پراکسی سیستم فعال شد تا اینترنت شما قطع نماند.');
-  } catch (err) {
-    manager.log('error', `[gui] failed to set system proxy: ${err.message}`);
-  }
+  manager.log('warn', '[gui] به‌جای TUN، موقتاً پراکسی سیستم فعال می‌شود تا اینترنت شما قطع نماند.');
+  // same as proxy mode, so "Iran direct" keeps working (it used to point straight at the engine)
+  await enableSystemProxy(manager, { address: socksAddr, httpAddress: activeManager().getState().httpAddress }, ui);
 }
 
 /**

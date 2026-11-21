@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gozarvpn.android.core.IranRules
 import app.gozarvpn.android.core.ProxyCores
+import app.gozarvpn.android.core.SingboxConfig
 import app.gozarvpn.android.data.AppState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,7 +30,7 @@ fun RoutingCard(vm: AppViewModel, app: AppState, connected: Boolean, onReconnect
     var testResult by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { version = withContext(Dispatchers.IO) { runCatching { IranRules.version(ctx) }.getOrDefault("?") } }
     val set: ((app.gozarvpn.android.data.Settings) -> app.gozarvpn.android.data.Settings) -> Unit = { f -> vm.repo.updateSettings(f); if (connected) changed = true }
-    val lines = { t: String -> t.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") } }
+    val lines = { t: String -> SingboxConfig.entries(t) }
 
     GCard {
         H("مسیر ترافیک")
@@ -84,9 +85,14 @@ fun RoutingCard(vm: AppViewModel, app: AppState, connected: Boolean, onReconnect
                 scope.launch {
                     val why = withContext(Dispatchers.IO) {
                         when (s.routingMode) {
-                            "all" -> null
+                            // your direct list applies in every mode, as in the connection itself
+                            "all" -> {
+                                val h = SingboxConfig.entries(testHost).firstOrNull()?.lowercase().orEmpty()
+                                lines(s.routeDirect).firstOrNull { e -> val x = e.lowercase().trimStart('.'); h.isNotEmpty() && (h == x || h.endsWith(".$x")) }
+                                    ?.let { "در لیست «همیشه مستقیم» شما ($it)" }
+                            }
                             "custom" -> {
-                                val h = testHost.trim().lowercase()
+                                val h = SingboxConfig.entries(testHost).firstOrNull()?.lowercase().orEmpty()
                                 if (lines(s.routeProxy).any { e -> val x = e.lowercase().trimStart('.'); h == x || h.endsWith(".$x") }) null else "خارج از لیست «همیشه از VPN»"
                             }
                             else -> IranRules.explain(ctx, testHost, lines(s.routeDirect), lines(s.routeProxy))

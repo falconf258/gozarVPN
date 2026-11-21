@@ -52,9 +52,6 @@ object AppUpdate {
     /** Offer it in a dialog, unless the user chose "don't show again" for exactly this version. */
     fun shouldPrompt(latest: String, installed: String, skipped: String) = hasNewer(latest, installed) && latest != skipped
 
-    /** While the VPN runs, the service asks GitHub at most this often (for the status-bar notice). */
-    const val BACKGROUND_CHECK_MS = 12 * 3600_000L
-
     /** Post the notice only for a version newer than the app, not skipped and not already announced. */
     fun shouldNotify(latest: String, installed: String, skipped: String, notified: String) =
         shouldPrompt(latest, installed, skipped) && latest != notified

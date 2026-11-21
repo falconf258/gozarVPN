@@ -16,6 +16,12 @@ object SingboxConfig {
     data class Routing(val mode: String = "all", val direct: List<String> = emptyList(), val proxy: List<String> = emptyList(), val rulesDir: String = "")
 
     private val IP_LIKE = Regex("^[0-9a-fA-F:.]+(/\\d+)?$")
+
+    /** The lines of a list; a pasted address like "https://bank.ir/login" or "*.bank.ir" counts as bank.ir. */
+    fun entries(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { e ->
+        if (IP_LIKE.matches(e)) e
+        else e.replace(Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://"), "").removePrefix("*.").split('/', '?', '#')[0].replace(Regex(":\\d+$"), "").trimEnd('.')
+    }.filter { it.isNotEmpty() }
     private fun cidr(e: String) = if ('/' in e) e else if (':' in e) "$e/128" else "$e/32"
 
     /** One sing-box rule matching the user's entries (null when there are none). */

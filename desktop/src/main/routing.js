@@ -54,7 +54,10 @@ function version(userDir) {
   try { return JSON.parse(fs.readFileSync(f, 'utf8')).date || '?'; } catch { return '?'; }
 }
 
-const lines = (t) => String(t || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#'));
+// a pasted address like "https://bank.ir/login" or "*.bank.ir" counts as the host bank.ir
+const host = (e) => e.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').replace(/^\*\./, '').split(/[/?#]/)[0].replace(/:\d+$/, '').replace(/\.$/, '');
+const lines = (t) => String(t || '').split(/\r?\n/).map((s) => s.trim()).filter((s) => s && !s.startsWith('#'))
+  .map((s) => (/^[0-9a-f:.]+(\/\d+)?$/i.test(s) ? s : host(s))).filter(Boolean);
 const IP_LIKE = /^[0-9a-f:.]+(\/\d+)?$/i;
 const isIp = (e) => IP_LIKE.test(e) && /\d/.test(e) && /[.:]/.test(e) && !/[g-z]/i.test(e);
 const cidr = (e) => (e.includes('/') ? e : e.includes(':') ? `${e}/128` : `${e}/32`);
@@ -119,11 +122,12 @@ function explain(host, routing, userDir) {
   if (!h) return null;
   const mode = (routing && routing.mode) || 'all';
   const hit = (list) => lines(list).find((e) => { const s = e.toLowerCase().replace(/^\.+/, ''); return s && (h === s || h.endsWith(`.${s}`)); });
-  if (mode === 'all') return null;
+  // same order as apply(): your VPN list, your direct list (used in every mode), then the Iran lists
   if (hit(routing.proxy)) return null;
   if (mode === 'custom') return 'خارج از لیست «همیشه از VPN»';
   const d = hit(routing.direct);
   if (d) return `در لیست «همیشه مستقیم» شما (${d})`;
+  if (mode === 'all') return null;
   if (h === 'ir' || h.endsWith('.ir')) return 'دامنه‌ی ‎.ir';
   if (!suffixCache) {
     const f = [path.join(rulesDir(userDir), 'geosite-ir.txt'), path.join(bundledDir(), 'geosite-ir.txt')].find((p) => fs.existsSync(p));

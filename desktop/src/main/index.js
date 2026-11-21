@@ -1647,10 +1647,7 @@ app.whenReady().then(async () => {
     if (recovered) coreManager.log('info', '[gui] پراکسی سیستم باقی‌مانده از اجرای قبلی (که به‌درستی بسته نشده بود) بازگردانده شد.');
   });
   openvpn.findOpenVpn(store.get('ui').openvpnExe).then((p) => { openvpnExe = p; });
-  if (store.get('ui').autoUpdateCheck !== false) setTimeout(() => selfUpdater.check({ quiet: true }), 25000);
-  // the app often runs for days: ask again every 6 hours while it is open
-  setInterval(() => { if (store.get('ui').autoUpdateCheck !== false) selfUpdater.check({ quiet: true }); }, 6 * 3600e3);
-  openvpn.killLeftovers(openvpnRunDir);
+  if (store.get('ui').autoUpdateCheck !== false) setTimeout(() => selfUpdater.check({ quiet: true }), 25000);  openvpn.killLeftovers(openvpnRunDir);
   // kill-switch rules left by a crash: remove them now if we can, else the UI offers the emergency button
   if (killSwitch.leftover()) {
     isElevated().then((admin) => {

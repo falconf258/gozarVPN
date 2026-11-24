@@ -23,7 +23,8 @@
 ## موتورهای اتصال
 
 - **Aether**: اتصال WARP و MASQUE کلودفلر
-- **V2ray / Xray**: لینک‌ها و سابسکریپشن‌های VLESS، VMess، Trojan، Shadowsocks و WireGuard، با هسته‌ی sing-box
+- **V2ray / Xray**: لینک‌ها و سابسکریپشن‌های VLESS، VMess، Trojan، Shadowsocks و WireGuard، با هسته‌ی sing-box؛ فایل‌های JSON خود sing-box هم وارد می‌شوند
+- **بدون سرور (Serverless)**: پروفایل‌های Serverless به شکل Hiddify / sing-box (JSON یا JSONC). سروری لازم ندارد؛ اتصال مستقیم است با تکه‌تکه کردن TLS و DNS امن (توضیح بیشتر در پرسش‌های رایج)
 - **AmneziaWG**: فایل‌های ‎.conf
 - **Clash / mihomo**: پروفایل‌ها و لینک‌های اشتراک
 - **Tor**: با پل‌های obfs4، webtunnel و snowflake، پل‌های خودتان، یا از طریق WARP
@@ -35,13 +36,14 @@
 - **ایران مستقیم**: سایت‌ها و آی‌پی‌های ایرانی بدون VPN باز می‌شوند و بقیه از VPN. لیست «همیشه مستقیم» و «همیشه از VPN» خودتان را هم می‌توانید بنویسید.
 - تست پینگ واقعی و نمایش زنده‌ی سرعت دانلود و آپلود، پینگ و آی‌پی خروجی
 - **آمار مصرف داده**: ساعتی، روزانه، هفتگی، ماهانه یا هر بازه‌ی دلخواه، با نمودار و تفکیک هر موتور
+- مرتب‌سازی کانفیگ‌ها بر اساس پینگ، بخش «سریع‌ترین‌ها» از همه‌ی گروه‌ها، «فقط سالم‌ها» و «حذف ناموفق‌ها» برای لیست‌های بزرگ (ویندوز)
 - ضد DPI هوشمند برای سرورهای TLS
 - انتخاب خودکار سرور سالم، و رفتن سراغ سرور بعدی اگر اتصال قطع شد
 - **کیل‌سوییچ**: اگر VPN قطع شد، اینترنت هم بسته می‌شود تا چیزی بیرون از تونل نرود
 - اندروید: تونل‌سازی انتخابی (فقط برنامه‌هایی که می‌خواهید از VPN بروند یا بیرون از آن بمانند)
 - اندروید: توقف خودکار VPN وقتی برنامه‌هایی مثل اپ‌های بانکی باز می‌شوند، و توقف موقت ۵ یا ۱۵ دقیقه‌ای
 - ویندوز: حالت پراکسی سیستم یا حالت TUN (همه‌ی برنامه‌ها، حتی آن‌هایی که تنظیم پراکسی ندارند)
-- به‌روزرسانی از داخل خود برنامه، از بخش Releases همین صفحه و با بررسی هش فایل
+- به‌روزرسانی از داخل خود برنامه، از بخش Releases همین صفحه و با بررسی هش فایل. وقتی برنامه را باز می‌کنید، اگر نسخه‌ی جدیدی آمده باشد خبر می‌دهد (پنجره، نقطه روی «بیشتر» و یک اعلان)
 
 ## دانلود
 
@@ -94,6 +96,9 @@
 **کدام موتور را انتخاب کنم؟**
 اگر کانفیگ V2ray یا ساب دارید، V2ray. اگر ندارید، اول Aether و سایفون را امتحان کنید و اگر وصل نشد، Tor. بالا آمدن Tor ممکن است چند دقیقه طول بکشد.
 
+**کانفیگ «بدون سرور» (Serverless) چیست و کجا جواب می‌دهد؟**
+سروری در کار نیست و آی‌پی شما عوض نمی‌شود. اتصال مستقیم است، ولی اولین پیام TLS (که اسم سایت در آن است) تکه‌تکه فرستاده می‌شود و DNS از راه امن (DoH) گرفته می‌شود. برای سایت‌هایی جواب می‌دهد که فقط اسمشان فیلتر شده، مثل یوتیوب روی بیشتر اینترنت‌ها. سایت‌هایی که آی‌پی‌شان بسته شده (مثل X، اینستاگرام و تلگرام) با آن باز نمی‌شوند. فایل‌های Serverless به شکل Hiddify / sing-box وارد می‌شوند. ترفندهای مخصوص Hiddify (merge، oob، mirage و نویز UDP) در هسته‌ی sing-box نیستند و نادیده گرفته می‌شوند. در ویندوز تست شده است؛ نسخه‌ی اندروید هم آن را دارد ولی هنوز روی گوشی تست نشده است.
+
 **حالت TUN در ویندوز چه فرقی دارد؟**
 در حالت پراکسی سیستم فقط برنامه‌هایی که از تنظیم پراکسی ویندوز پیروی می‌کنند (مثل مرورگرها) از VPN می‌روند. در حالت TUN همه‌ی برنامه‌ها، مثل بازی‌ها و تلگرام دسکتاپ، از VPN می‌روند. حالت TUN دسترسی Administrator لازم دارد.
 
@@ -127,7 +132,8 @@
 A free, open-source censorship-circumvention client for **Windows** and **Android**, with several engines behind one simple interface:
 
 - **Aether** (Cloudflare WARP / MASQUE)
-- **V2ray / Xray** links and subscriptions (VLESS, VMess, Trojan, Shadowsocks, WireGuard) via sing-box
+- **V2ray / Xray** links and subscriptions (VLESS, VMess, Trojan, Shadowsocks, WireGuard) via sing-box, and sing-box's own JSON outbounds
+- **Serverless** profiles (Hiddify / sing-box JSON or JSONC): no server; a direct connection whose TLS ClientHello is split into several records, with names resolved over DoH. It helps with sites blocked by name (SNI), not with sites whose IPs are blocked. Hiddify-only tricks (merge, OOB, mirage, UDP noise) are ignored. Tested on Windows; included on Android but not yet tested on a phone.
 - **AmneziaWG** `.conf` files (via wireproxy-awg)
 - **Clash / mihomo** profiles
 - **Tor** (bridges, your own bridges, or Tor over WARP)
@@ -135,12 +141,13 @@ A free, open-source censorship-circumvention client for **Windows** and **Androi
 - **OpenVPN** `.ovpn` files (the official OpenVPN client, run as a separate program)
 
 Features: real ping test, live speed/ping/exit-IP stats, a data-usage history (hourly, daily,
-weekly, monthly or any date range), smart anti-DPI for TLS servers, automatic server choice with
+weekly, monthly or any date range), sorting by ping with a "fastest" list across all groups,
+"only working" and "delete failed" for big config lists (Windows), smart anti-DPI for TLS servers, automatic server choice with
 failover, **Iran-direct routing** (Iranian sites and IPs skip the tunnel), per-app split tunnelling
 and auto-pause for apps that refuse to run with a VPN, such as banking apps (Android), a
 **kill switch** (blackhole TUN on Android, Windows Firewall rules on Windows), system proxy or TUN
 mode (Windows), and in-app updates from this repository's Releases (checked against
-`SHA256SUMS.txt`).
+`SHA256SUMS.txt`), announced when you open the app (a dialog, a dot on More and a notification).
 
 **Privacy:** no accounts, no ads, no analytics. Configs, settings and usage history stay on your
 device. The app itself only connects to the servers you choose, to GitHub for the latest version

@@ -89,6 +89,14 @@ function uiDialog({ message, okText = 'باشه', cancelText = null, extraText =
   });
 }
 const uiAlert = (message) => uiDialog({ message });
+/** A short message at the bottom of the window that goes away by itself (no button to press). */
+function uiToast(message, { error = false, ms = 5000 } = {}) {
+  let box = document.getElementById('toast-box');
+  if (!box) { box = el('div', { id: 'toast-box', class: 'toast-box', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(box); }
+  const t = el('div', { class: `toast${error ? ' error' : ''}` }, String(message));
+  box.appendChild(t);
+  setTimeout(() => t.remove(), ms);
+}
 const uiConfirm = (message, opts = {}) => uiDialog({ message, okText: opts.okText || 'تأیید', cancelText: 'انصراف', danger: !!opts.danger });
 const uiPrompt = (message, placeholder = '') => uiDialog({ message, okText: 'ثبت', cancelText: 'انصراف', input: { placeholder } });
 
@@ -1490,6 +1498,11 @@ async function wireV2rayTab() {
       });
     }
 
+    // last refresh of this subscription, shown on its own row
+    if (!state.groupStatus) state.groupStatus = {};
+    const st = state.groupStatus[group.id];
+    const status = el('span', { class: `group-status${st && st.error ? ' error' : ''}` }, st ? st.text : '');
+    status.hidden = !st;
     const head = el('div', {
       class: 'group-head',
       onclick: () => {
@@ -1520,15 +1533,23 @@ async function wireV2rayTab() {
         title: 'دوباره از لینک سابسکریپشن دریافت شود',
         onclick: async (e) => {
           e.stopPropagation();
-          e.currentTarget.disabled = true;
+          const btn = e.currentTarget;
+          btn.disabled = true;
+          btn.textContent = '⏳';
+          status.textContent = 'در حال دریافت…';
+          status.hidden = false;
+          // feedback next to the subscription itself, and a message at the bottom of the window
+          const time = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
           try {
             const r = await window.aether.refreshV2rayGroup(group.id, {
               recordFragment: document.getElementById('v2ray-record-fragment').checked,
               fragment: document.getElementById('v2ray-fragment').checked
             });
-            document.getElementById('v2ray-sub-status').textContent = `«${group.name}» به‌روز شد: ${r.added} کانفیگ.`;
+            state.groupStatus[group.id] = { text: `به‌روز شد: ${r.added} کانفیگ · ساعت ${time}`, error: false };
+            uiToast(`ساب «${group.name}» به‌روز شد: ${r.added} کانفیگ.`);
           } catch (err) {
-            document.getElementById('v2ray-sub-status').textContent = `خطا: ${err.message || err}`;
+            state.groupStatus[group.id] = { text: `به‌روز نشد · ساعت ${time}`, error: true };
+            uiToast(`به‌روزرسانی ساب «${group.name}» نشد: ${shortError(err.message || err)}`, { error: true, ms: 8000 });
           }
           await refreshConfigList();
         }
@@ -1545,7 +1566,7 @@ async function wireV2rayTab() {
       }, 'حذف گروه')
     ]);
     head.classList.toggle('collapsed', collapsed);
-    container.appendChild(el('div', { class: `group${group.favorites ? ' fav-group' : ''}` }, [head, body]));
+    container.appendChild(el('div', { class: `group${group.favorites ? ' fav-group' : ''}` }, [head, status, body]));
   }
 
   // Rows still marked "queued" go back to their last saved result (or blank).

@@ -120,9 +120,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val text = fetchWithTimeout(url)
                 val (ok, failed) = LinkParser.parseSubscription(text)
                 val n = repo.replaceGroup(g.id, ok)
-                _message.value = if (n == 0) "از این لینک کانفیگی خوانده نشد." else "گروه به‌روز شد: $n کانفیگ" + if (failed > 0) " ($failed مورد خوانده نشد)." else "."
+                _message.value = if (n == 0) "از لینک ساب «${g.name}» کانفیگی خوانده نشد." else "ساب «${g.name}» به‌روز شد: $n کانفیگ" + if (failed > 0) " ($failed مورد خوانده نشد)." else "."
             } catch (t: Throwable) {
-                _message.value = "به‌روزرسانی ناموفق بود: " + describeNetworkError(t)
+                _message.value = "به‌روزرسانی ساب «${g.name}» نشد: " + describeNetworkError(t)
             } finally {
                 _busy.value = false
             }

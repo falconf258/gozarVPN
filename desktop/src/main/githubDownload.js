@@ -67,7 +67,8 @@ function httpsGetJson(url, socksAddr) {
 
 function httpsGetText(url, socksAddr) {
   return new Promise((resolve, reject) => {
-    const req = https.get(url, {
+    // some subscription links are plain http://
+    const req = (url.startsWith('http:') ? require('http') : https).get(url, {
       headers: { 'User-Agent': 'gozarvpn-updater' },
       timeout: REQUEST_TIMEOUT_MS,
       agent: agentFor(socksAddr)

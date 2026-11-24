@@ -543,3 +543,11 @@ input[type=checkbox]:checked::after { transform: translateX(-16px); background: 
 .chip.update-chip { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--text); font-weight: 700; }
 .chip.update-chip[hidden] { display: none; }
 .btn[hidden] { display: none; }
+
+/* subscription refresh: status on the group row, and short messages at the bottom */
+.group-status { display: block; padding: 0 14px 8px; font-size: 11.5px; color: var(--good, #4ade80); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.group-status.error { color: var(--bad, #f87171); }
+.group-status[hidden] { display: none; }
+.toast-box { position: fixed; inset-inline: 16px; bottom: 96px; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 1000; pointer-events: none; }
+.toast { max-width: 420px; background: var(--bg-elev-2, #1c2230); color: var(--text, #fff); border: 1px solid var(--border-strong, #333); border-inline-start: 4px solid var(--good, #4ade80); border-radius: 12px; padding: 10px 14px; font-size: 13px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.toast.error { border-inline-start-color: var(--bad, #f87171); }

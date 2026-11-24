@@ -97,7 +97,7 @@
 اگر کانفیگ V2ray یا ساب دارید، V2ray. اگر ندارید، اول Aether و سایفون را امتحان کنید و اگر وصل نشد، Tor. بالا آمدن Tor ممکن است چند دقیقه طول بکشد.
 
 **کانفیگ «بدون سرور» (Serverless) چیست و کجا جواب می‌دهد؟**
-سروری در کار نیست و آی‌پی شما عوض نمی‌شود. اتصال مستقیم است، ولی اولین پیام TLS (که اسم سایت در آن است) تکه‌تکه فرستاده می‌شود و DNS از راه امن (DoH) گرفته می‌شود. برای سایت‌هایی جواب می‌دهد که فقط اسمشان فیلتر شده، مثل یوتیوب روی بیشتر اینترنت‌ها. سایت‌هایی که آی‌پی‌شان بسته شده (مثل X، اینستاگرام و تلگرام) با آن باز نمی‌شوند. فایل‌های Serverless به شکل Hiddify / sing-box وارد می‌شوند. ترفندهای مخصوص Hiddify (merge، oob، mirage و نویز UDP) در هسته‌ی sing-box نیستند و نادیده گرفته می‌شوند. در ویندوز تست شده است؛ نسخه‌ی اندروید هم آن را دارد ولی هنوز روی گوشی تست نشده است.
+سروری در کار نیست و آی‌پی شما عوض نمی‌شود. اتصال مستقیم است، ولی اولین پیام TLS (که اسم سایت در آن است) تکه‌تکه فرستاده می‌شود و DNS از راه امن (DoH) گرفته می‌شود. برای سایت‌هایی جواب می‌دهد که فقط اسمشان فیلتر شده، مثل ویکی‌پدیا، ردیت و گیت‌هاب. سایت‌هایی که آی‌پی‌شان بسته شده (مثل X، اینستاگرام و تلگرام) با آن باز نمی‌شوند. صفحه‌ی یوتیوب باز می‌شود، ولی روی بیشتر اینترنت‌های ایران سرورهای ویدیوی آن (googlevideo) بسته‌اند و ویدیو پخش نمی‌شود. فایل‌های Serverless به شکل Hiddify / sing-box وارد می‌شوند. ترفندهای مخصوص Hiddify (merge، oob، mirage و نویز UDP) در هسته‌ی sing-box نیستند و نادیده گرفته می‌شوند. در ویندوز تست شده است؛ نسخه‌ی اندروید هم آن را دارد ولی هنوز روی گوشی تست نشده است.
 
 **حالت TUN در ویندوز چه فرقی دارد؟**
 در حالت پراکسی سیستم فقط برنامه‌هایی که از تنظیم پراکسی ویندوز پیروی می‌کنند (مثل مرورگرها) از VPN می‌روند. در حالت TUN همه‌ی برنامه‌ها، مثل بازی‌ها و تلگرام دسکتاپ، از VPN می‌روند. حالت TUN دسترسی Administrator لازم دارد.
@@ -133,7 +133,7 @@ A free, open-source censorship-circumvention client for **Windows** and **Androi
 
 - **Aether** (Cloudflare WARP / MASQUE)
 - **V2ray / Xray** links and subscriptions (VLESS, VMess, Trojan, Shadowsocks, WireGuard) via sing-box, and sing-box's own JSON outbounds
-- **Serverless** profiles (Hiddify / sing-box JSON or JSONC): no server; a direct connection whose TLS ClientHello is split into several records, with names resolved over DoH. It helps with sites blocked by name (SNI), not with sites whose IPs are blocked. Hiddify-only tricks (merge, OOB, mirage, UDP noise) are ignored. Tested on Windows; included on Android but not yet tested on a phone.
+- **Serverless** profiles (Hiddify / sing-box JSON or JSONC): no server; a direct connection whose TLS ClientHello is split into several records, with names resolved over DoH. It helps with sites blocked by name (SNI), not with sites whose IPs are blocked; the YouTube page opens, but its video servers are blocked on most Iranian lines, so videos do not play. Hiddify-only tricks (merge, OOB, mirage, UDP noise) are ignored. Tested on Windows; included on Android but not yet tested on a phone.
 - **AmneziaWG** `.conf` files (via wireproxy-awg)
 - **Clash / mihomo** profiles
 - **Tor** (bridges, your own bridges, or Tor over WARP)

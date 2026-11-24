@@ -84,6 +84,7 @@ contextBridge.exposeInMainWorld('aether', {
   refreshV2rayGroup: (groupId, options) => ipcRenderer.invoke('v2ray:refreshGroup', { groupId, options }),
   testV2rayGroup: (groupId) => ipcRenderer.invoke('v2ray:testGroup', groupId),
   deleteV2rayConfig: (id) => ipcRenderer.invoke('v2ray:delete', id),
+  deleteFailedV2rayConfigs: () => ipcRenderer.invoke('v2ray:deleteFailed'),
   setActiveV2rayConfig: (id) => ipcRenderer.invoke('v2ray:setActive', id),
   testV2rayConfig: (id) => ipcRenderer.invoke('v2ray:testOne', id),
   testAllV2rayConfigs: () => ipcRenderer.invoke('v2ray:testAll'),

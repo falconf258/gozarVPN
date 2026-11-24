@@ -542,3 +542,4 @@ input[type=checkbox]:checked::after { transform: translateX(-16px); background: 
 .bottom-nav .nav-item.has-dot::after { content: ''; position: absolute; top: 6px; inset-inline-end: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%; background: #ff4d4f; box-shadow: 0 0 0 2px var(--bg, #0e1118); }
 .chip.update-chip { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--text); font-weight: 700; }
 .chip.update-chip[hidden] { display: none; }
+.btn[hidden] { display: none; }

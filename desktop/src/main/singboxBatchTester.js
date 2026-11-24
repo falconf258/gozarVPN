@@ -48,6 +48,11 @@ async function testMany(exePath, cfgs, { chunkSize = 150, concurrency = 24, time
   await Promise.all(Array.from({ length: Math.min(4, awgQueue.length) }, async () => {
     while (awgQueue.length && !isCancelled()) { const c = awgQueue.shift(); onResult(c, await testAwg(c.awg.conf, verifyTunnel)); }
   }));
+  // "serverless" entries only work with their routing rules (TLS record splitting, DoH), which the
+  // chunk's delay test skips: each one is tested in a full single config instead
+  const serverless = cfgs.filter((c) => c.outbound && c.outbound.type === 'direct');
+  cfgs = cfgs.filter((c) => !(c.outbound && c.outbound.type === 'direct'));
+  for (const c of serverless) { if (isCancelled()) return; onResult(c, await testOutbound(exePath, c, { timeoutMs: timeoutMs + 4000})); }
   for (let start = 0; start < cfgs.length && !isCancelled(); start += chunkSize) {
     const chunk = cfgs.slice(start, start + chunkSize);
     const ok = await testChunk(exePath, chunk, { concurrency, timeoutMs, onResult, isCancelled });

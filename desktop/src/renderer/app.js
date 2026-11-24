@@ -1111,7 +1111,7 @@ async function wireTorTab() {
     const btn = e.currentTarget;
     const wrap = document.getElementById('tor-install-progress');
     btn.disabled = true;
-    statusEl.textContent = 'در حال دانلود Tor (حدود ۴۰ مگابایت)… اگر GitHub/سایت Tor فیلتر است، ابتدا با یک موتور دیگر وصل شوید.';
+    statusEl.textContent = 'در حال دانلود Tor (حدود ۲۵ مگابایت)… اگر GitHub/سایت Tor فیلتر است، ابتدا با یک موتور دیگر وصل شوید.';
     wrap.classList.add('active');
     try {
       const r = await window.aether.installTor();
@@ -1422,13 +1422,21 @@ async function wireV2rayTab() {
           return va - vb;
         })
       : list);
-    for (const cfg of sortRows(entries)) {
+    // "only working": configs whose last test failed are hidden (untested ones stay)
+    const failed = (c) => { const r = state.testResults[c.id]; return !!r && r.ok === false; };
+    const shown = state.onlyOk ? entries.filter((c) => !failed(c)) : entries;
+    for (const cfg of sortRows(shown)) {
       (rowsByGroup[cfg.groupId || '_legacy'] = rowsByGroup[cfg.groupId || '_legacy'] || []).push(buildRow(cfg));
     }
-    const favs = sortRows(entries.filter((c) => c.favorite));
+    const favs = sortRows(shown.filter((c) => c.favorite));
     if (favs.length) {
       renderConfigGroup(container, { id: '_fav', name: '⭐ علاقه‌مندی‌ها', favorites: true, legacy: true }, favs.map(buildRow));
     }
+    // the fastest working configs of every group, so the best one is found without opening each group
+    const fastest = entries.filter((c) => { const r = state.testResults[c.id]; return r && r.ok; })
+      .sort((a, b) => state.testResults[a.id].latencyMs - state.testResults[b.id].latencyMs).slice(0, 20);
+    if (fastest.length) renderConfigGroup(container, { id: '_fast', name: `⚡ سریع‌ترین‌ها (${fastest.length} تای اول از همه‌ی گروه‌ها)`, favorites: true, legacy: true, fastest: true }, fastest.map(buildRow));
+    document.getElementById('v2ray-delete-failed').hidden = !entries.some(failed);
 
     // One collapsible block per subscription / paste / file, newest first;
     // configs saved before groups existed land in a "legacy" block.
@@ -1495,7 +1503,7 @@ async function wireV2rayTab() {
       nameEl,
       el('span', { class: 'badge' }, String(rows.length)),
       el('span', { class: 'spacer' }),
-      el('button', {
+      group.fastest ? null : el('button', {
         class: 'btn ghost small',
         title: 'تست پینگ همه‌ی کانفیگ‌های این گروه',
         onclick: async (e) => {
@@ -1587,10 +1595,31 @@ async function wireV2rayTab() {
     await window.aether.cancelV2rayTests();
   });
 
+  // sorting and the "only working" filter are remembered on this PC
+  const pref = (k, def) => { try { const v = localStorage.getItem(k); return v === null ? def : v === '1'; } catch { return def; } };
+  const savePref = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* private mode */ } };
+  state.sortByPing = pref('v2raySortPing', true);
+  state.onlyOk = pref('v2rayOnlyOk', false);
+  document.getElementById('v2ray-sort-ping').classList.toggle('active', state.sortByPing);
+  document.getElementById('v2ray-only-ok').classList.toggle('active', state.onlyOk);
   document.getElementById('v2ray-sort-ping').addEventListener('click', async (e) => {
     state.sortByPing = !state.sortByPing;
+    savePref('v2raySortPing', state.sortByPing);
     e.currentTarget.classList.toggle('active', state.sortByPing);
     await refreshConfigList();
+  });
+  document.getElementById('v2ray-only-ok').addEventListener('click', async (e) => {
+    state.onlyOk = !state.onlyOk;
+    savePref('v2rayOnlyOk', state.onlyOk);
+    e.currentTarget.classList.toggle('active', state.onlyOk);
+    await refreshConfigList();
+  });
+  document.getElementById('v2ray-delete-failed').addEventListener('click', async () => {
+    if (!(await uiConfirm('همه‌ی کانفیگ‌هایی که در آخرین تست ناموفق بودند حذف شوند؟ (کانفیگ فعال و علاقه‌مندی‌ها حذف نمی‌شوند.)', { danger: true, okText: 'حذف شوند' }))) return;
+    const n = await window.aether.deleteFailedV2rayConfigs();
+    for (const id of Object.keys(state.testResults || {})) if (state.testResults[id] && state.testResults[id].ok === false) delete state.testResults[id];
+    await refreshConfigList();
+    await uiAlert(`${n} کانفیگ ناموفق حذف شد.`);
   });
 
   // Live progress bar: "N of M" + stop button while a test run is active.
@@ -1620,7 +1649,8 @@ async function wireV2rayTab() {
     bar.style.width = `${total ? Math.round((done / total) * 100) : 0}%`;
     // Rows that were still queued go back to blank.
     resetQueuedRows();
-    if (state.sortByPing) refreshConfigList();
+    // the list is re-sorted (and the "fastest" block filled) once a run ends
+    refreshConfigList();
     setTimeout(() => { if (cancelBtn.hidden) box.hidden = true; }, 8000);
   });
 

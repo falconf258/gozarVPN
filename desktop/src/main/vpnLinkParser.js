@@ -525,6 +525,39 @@ function parseShareLink(uri) {
   throw new Error('لینک پشتیبانی‌نشده — باید با vless://, vmess://, trojan://, ss:// یا wireguard:// شروع شود');
 }
 
+const SINGBOX_PROXY_TYPES = ['vless', 'vmess', 'trojan', 'shadowsocks', 'hysteria2', 'tuic', 'anytls'];
+
+/**
+ * sing-box / Hiddify JSON (JSONC with // comment lines): a list of outbounds, or a whole config
+ * with "outbounds". Proxy outbounds in sing-box's own format are kept as they are. A "direct"
+ * outbound is a "serverless" profile: no server, just anti-DPI tricks on a direct connection.
+ * Hiddify's own finalmask tricks (merge, oob, mirage, UDP noise) are not in sing-box; such a
+ * profile runs with sing-box's TLS ClientHello fragmenting instead (see singboxManager).
+ */
+function parseSingboxJson(text) {
+  if (!/^\s*(\/\/|\[|\{)/.test(text)) return null;
+  let data;
+  // shortcut: only whole-line // comments are removed (what Hiddify profiles use)
+  try { data = JSON.parse(text.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n')); } catch { return null; }
+  const list = Array.isArray(data) ? data : data && Array.isArray(data.outbounds) ? data.outbounds : null;
+  if (!list || !list.some((o) => o && typeof o.type === 'string')) return null;
+  const results = [];
+  const errors = [];
+  for (const o of list) {
+    if (!o || typeof o !== 'object') continue;
+    const name = o.tag || o.type;
+    if (o.type === 'direct') {
+      results.push({ outbound: { type: 'direct' }, remark: `بدون سرور: ${name}`, protocol: 'serverless' });
+    } else if (SINGBOX_PROXY_TYPES.includes(o.type) && o.server) {
+      const { tag, detour, ...outbound } = o;
+      results.push({ outbound, remark: name || `${o.server}:${o.server_port}`, protocol: o.type });
+    } else if (!['selector', 'urltest', 'block', 'dns'].includes(o.type)) {
+      errors.push({ link: name, error: `نوع ${o.type} پشتیبانی نمی‌شود` });
+    }
+  }
+  return { results, errors };
+}
+
 /**
  * Parses a whole subscription blob. Three formats are recognized, tried in
  * this order:
@@ -536,6 +569,8 @@ function parseSubscription(text) {
   const trimmedRaw = text.replace(/^\uFEFF/, '').trim();
   const xrayArray = isXrayConfigArray(trimmedRaw);
   if (xrayArray) return parseXrayConfigSubscription(xrayArray);
+  const singbox = parseSingboxJson(trimmedRaw);
+  if (singbox) return singbox;
 
   if (/^\[Interface\]/im.test(trimmedRaw)) {
     try {

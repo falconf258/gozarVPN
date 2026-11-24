@@ -49,6 +49,18 @@ function buildConfig(proxyEntry, { socksAddr, httpAddr }) {
 
   base.outbounds.unshift({ ...proxyEntry.outbound, tag: 'proxy' });
   base.route.final = 'proxy';
+  if (proxyEntry.outbound && proxyEntry.outbound.type === 'direct') {
+    // "serverless": a direct connection whose TLS ClientHello is split into several TLS records
+    // (gets past SNI filtering; measured on an Iranian line: record splitting got through where
+    // splitting the TCP segments did not). Names are resolved over Cloudflare DoH by IP (the
+    // system resolver hands out fake answers for blocked sites); the DoH connection is sent back
+    // into our own SOCKS listener so it gets the same splitting.
+    base.outbounds.push({ type: 'socks', tag: 'self', server: socksHost, server_port: Number(socksPort), version: '5' });
+    base.dns.servers.push({ type: 'https', tag: 'doh', server: '104.16.249.249', path: '/dns-query', tls: { enabled: true, server_name: 'cloudflare-dns.com' }, detour: 'self' });
+    base.route.default_domain_resolver = 'doh';
+    // QUIC would carry the name unsplit: refused, so apps fall back to TCP
+    base.route.rules = [{ action: 'sniff' }, ...base.route.rules, { action: 'route-options', tls_record_fragment: true }, { protocol: 'quic', action: 'reject' }];
+  }
   return base;
 }
 

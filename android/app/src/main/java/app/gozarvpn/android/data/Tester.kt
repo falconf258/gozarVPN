@@ -75,6 +75,8 @@ object Tester {
         }
         if (e.kind == "endpoint") return null
         val o = Json.parseToJsonElement(e.json).jsonObject
+        // "serverless" has no server to reach; like WireGuard it is not tested
+        if (o["type"]?.jsonPrimitive?.contentOrNull == "direct") return null
         val server = o["server"]?.jsonPrimitive?.contentOrNull ?: return TestResult(false, error = "آدرس سرور ندارد")
         val port = o["server_port"]?.jsonPrimitive?.intOrNull ?: 443
         val tls = o["tls"]?.jsonObject

@@ -66,7 +66,12 @@ object SingboxConfig {
         isEndpoint = false, split = split, socksEngine = true, blockIpv6 = blockIpv6, routing = routing,
     )
 
+    /** Loopback listener a "serverless" profile sends its own DoH through, so DoH gets the same TLS splitting. */
+    private const val SELF_PORT = 10891
+
     private fun build(proxy: JsonObject, isEndpoint: Boolean, split: Split, socksEngine: Boolean, blockIpv6: Boolean, routing: Routing): String {
+        // "serverless" (a direct outbound): no server, TLS ClientHello split into records + Cloudflare DoH by IP
+        val serverless = !isEndpoint && !socksEngine && (proxy["type"] as? JsonPrimitive)?.content == "direct"
         val iran = routing.mode == "iran" && routing.rulesDir.isNotEmpty()
         val custom = routing.mode == "custom"
         val proxyRule = listRule(routing.proxy, "proxy")
@@ -88,7 +93,11 @@ object SingboxConfig {
             })
             put("dns", buildJsonObject {
                 put("servers", buildJsonArray {
-                    add(buildJsonObject { put("type", "https"); put("tag", "remote"); put("server", "1.1.1.1"); put("detour", "proxy") })
+                    if (serverless) add(buildJsonObject {
+                        put("type", "https"); put("tag", "remote"); put("server", "104.16.249.249"); put("path", "/dns-query"); put("detour", "self")
+                        put("tls", buildJsonObject { put("enabled", true); put("server_name", "cloudflare-dns.com") })
+                    })
+                    else add(buildJsonObject { put("type", "https"); put("tag", "remote"); put("server", "1.1.1.1"); put("detour", "proxy") })
                     add(buildJsonObject { put("type", "udp"); put("tag", "bootstrap"); put("server", "1.1.1.1") })
                     // the phone's own resolver: Iranian sites get their in-country addresses
                     if (iran || custom || directDomains.isNotEmpty()) add(buildJsonObject { put("type", "local"); put("tag", "local") })
@@ -121,10 +130,12 @@ object SingboxConfig {
                     if (split.include.isNotEmpty()) put("include_package", buildJsonArray { split.include.forEach { add(it) } })
                     else if (split.exclude.isNotEmpty()) put("exclude_package", buildJsonArray { split.exclude.forEach { add(it) } })
                 })
+                if (serverless) add(buildJsonObject { put("type", "socks"); put("tag", "self-in"); put("listen", "127.0.0.1"); put("listen_port", SELF_PORT) })
             })
             put("outbounds", buildJsonArray {
                 if (!isEndpoint) add(JsonObject(proxy + ("tag" to JsonPrimitive("proxy"))))
                 add(buildJsonObject { put("type", "direct"); put("tag", "direct") })
+                if (serverless) add(buildJsonObject { put("type", "socks"); put("tag", "self"); put("server", "127.0.0.1"); put("server_port", SELF_PORT); put("version", "5") })
             })
             if (isEndpoint) put("endpoints", buildJsonArray { add(JsonObject(proxy + ("tag" to JsonPrimitive("proxy")))) })
             put("route", buildJsonObject {
@@ -138,6 +149,12 @@ object SingboxConfig {
                 put("rules", buildJsonArray {
                     add(buildJsonObject { put("action", "sniff") })
                     add(buildJsonObject { put("protocol", "dns"); put("action", "hijack-dns") })
+                    if (serverless) {
+                        // split each TLS ClientHello into several records (past SNI filtering); QUIC would
+                        // carry the name unsplit, so it is refused and apps fall back to TCP
+                        add(buildJsonObject { put("action", "route-options"); put("tls_record_fragment", true) })
+                        add(buildJsonObject { put("protocol", "quic"); put("action", "reject") })
+                    }
                     // routing choices come before the UDP/IPv6 limits: direct traffic can carry both.
                     // Order: the user's VPN list, the user's direct list, then the Iran rules.
                     proxyRule?.let { add(it) }

@@ -27,12 +27,51 @@ const { httpsGetText, downloadToFile, sha256File, tryDirectThenTunnel } = requir
 const TOR_SOCKS = '127.0.0.1:2059';
 const TOR_HTTP = '127.0.0.1:2060';
 
-// Official bundle, pinned by SHA-256 (same pin Delta-Tor ships; the hash is
-// from the Tor Project's signed checksums for this release).
+// The Tor Project keeps only its latest releases on dist.torproject.org (older ones move to the
+// archive), so the newest release with a Windows bundle is looked up and checked against that
+// release's sha256sums-signed-build.txt. This known-good version, pinned by SHA-256, is the fallback.
 const BUNDLE_VERSION = '15.0.25';
-const BUNDLE_NAME = `tor-expert-bundle-windows-x86_64-${BUNDLE_VERSION}`;
-const BUNDLE_URL = `https://dist.torproject.org/torbrowser/${BUNDLE_VERSION}/${BUNDLE_NAME}.tar.gz`;
 const BUNDLE_SHA256 = 'c1988c701de2f24f7d098d1d6d7f507b58f27740d097f29c246e0524d639b252';
+const DIST = 'https://dist.torproject.org/torbrowser/';
+const ARCHIVE = 'https://archive.torproject.org/tor-package-archive/torbrowser/';
+const bundleFile = (v) => `tor-expert-bundle-windows-x86_64-${v}.tar.gz`;
+const cmpVer = (a, b) => { const x = a.split('.').map(Number); const y = b.split('.').map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d; } return 0; };
+
+/** SHA-256 of file in a sha256sums text, or null. */
+function hashFor(sums, file) {
+  const line = String(sums).split(/\r?\n/).find((l) => l.trim().split(/\s+\*?/).pop() === file);
+  const h = line && line.trim().split(/\s+/)[0].toLowerCase();
+  return h && /^[0-9a-f]{64}$/.test(h) ? h : null;
+}
+
+/** Stable versions in a dist.torproject.org directory listing, newest first (alphas like 16.0a14 are skipped). */
+function stableVersions(index) {
+  return [...new Set([...String(index).matchAll(/href="(\d+(?:\.\d+)+)\/"/g)].map((m) => m[1]))].sort(cmpVer).reverse();
+}
+
+/** Newest release that has a Windows bundle (some releases are Android only), or the pinned fallback. */
+async function findBundle(socksAddr) {
+  const get = (url) => tryDirectThenTunnel((addr) => httpsGetText(url, addr), socksAddr);
+  try {
+    for (const v of stableVersions(await get(DIST)).slice(0, 4)) {
+      const sha = hashFor(await get(`${DIST}${v}/sha256sums-signed-build.txt`).catch(() => ''), bundleFile(v));
+      if (sha) return { version: v, sha256: sha, urls: [`${DIST}${v}/${bundleFile(v)}`, `${ARCHIVE}${v}/${bundleFile(v)}`] };
+    }
+  } catch { /* site unreachable: the pinned version from the archive */ }
+  return { version: BUNDLE_VERSION, sha256: BUNDLE_SHA256, urls: [`${ARCHIVE}${BUNDLE_VERSION}/${bundleFile(BUNDLE_VERSION)}`, `${DIST}${BUNDLE_VERSION}/${bundleFile(BUNDLE_VERSION)}`] };
+}
+
+/**
+ * lyrebird 0.10.0 (Tor Expert Bundle 16) fails on many webtunnel bridges with "tls: CurvePreferences
+ * includes unsupported curve"; 0.8.1 (from 15.0.25, shipped in resources/tor-pt) does not, and works
+ * with Tor 16. It is used whenever present. Remove resources/tor-pt once a fixed lyrebird ships.
+ */
+function shippedLyrebird() {
+  const packaged = process.resourcesPath && path.join(process.resourcesPath, 'resources', 'tor-pt', 'lyrebird.exe');
+  if (packaged && fs.existsSync(packaged)) return packaged;
+  const dev = path.join(__dirname, '..', '..', 'resources', 'tor-pt', 'lyrebird.exe');
+  return fs.existsSync(dev) ? dev : null;
+}
 
 const BRIDGE_RAW = 'https://raw.githubusercontent.com/Delta-Kronecker/Tor-Bridges-Collector/main/bridge';
 const BRIDGE_FILES = ['obfs4', 'webtunnel', 'vanilla', 'snowflake'];
@@ -96,22 +135,30 @@ class TorBundle {
   }
 
   async install(onProgress, socksAddr, beforeSwap) {
-    // the bundled version is already in place: nothing to download
-    if (this.hasBinary() && this.getInstalledVersion() === BUNDLE_VERSION) return { updated: false, version: BUNDLE_VERSION };
+    onProgress && onProgress({ phase: 'checking', pct: 0 });
+    const b = await findBundle(socksAddr);
+    // that version (or a newer one) is already in place: nothing to download
+    const have = this.getInstalledVersion();
+    if (this.hasBinary() && have && /^\d/.test(have) && cmpVer(have, b.version) >= 0) return { updated: false, version: have };
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gozarvpn-torzip-'));
-    const archive = path.join(tmp, `${BUNDLE_NAME}.tar.gz`);
+    const archive = path.join(tmp, bundleFile(b.version));
     try {
       onProgress && onProgress({ phase: 'downloading', pct: 0 });
-      await tryDirectThenTunnel(
-        (addr) => downloadToFile(BUNDLE_URL, archive, (pct) => onProgress && onProgress({ phase: 'downloading', pct }), addr),
-        socksAddr
-      );
+      let lastErr = null;
+      for (const url of b.urls) {
+        try {
+          await tryDirectThenTunnel((addr) => downloadToFile(url, archive, (pct) => onProgress && onProgress({ phase: 'downloading', pct }), addr), socksAddr);
+          lastErr = null;
+          break;
+        } catch (e) { lastErr = e; }
+      }
+      if (lastErr) throw new Error(`دانلود Tor ${b.version} نشد (${lastErr.message}). می‌توانید فایل ${bundleFile(b.version)} را از سایت Tor بگیرید و با «انتخاب دستی فایل» بدهید.`);
       const hash = await sha256File(archive);
-      if (hash !== BUNDLE_SHA256) throw new Error('امضای SHA-256 فایل دانلودشده با مقدار رسمی Tor نمی‌خواند؛ نصب لغو شد.');
+      if (hash !== b.sha256) throw new Error('هش SHA-256 فایل دانلودشده با مقدار رسمی Tor نمی‌خواند؛ نصب لغو شد.');
       onProgress && onProgress({ phase: 'extracting', pct: 1 });
-      await this._installArchive(archive, BUNDLE_VERSION, beforeSwap);
+      await this._installArchive(archive, b.version, beforeSwap);
       onProgress && onProgress({ phase: 'done', pct: 1 });
-      return { updated: true, version: BUNDLE_VERSION };
+      return { updated: true, version: b.version };
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
@@ -211,7 +258,7 @@ function buildTorrc({ dataDir, geoip, geoip6, ptDir, bridges, mode }) {
   if (geoip6 && fs.existsSync(geoip6)) lines.push(`GeoIPv6File ${tp(geoip6)}`);
   if (bridges.length) {
     lines.push('UseBridges 1');
-    const lyrebird = path.join(ptDir, 'lyrebird.exe');
+    const lyrebird = shippedLyrebird() || path.join(ptDir, 'lyrebird.exe');
     const snowflake = path.join(ptDir, 'snowflake-client.exe');
     // plugins for whatever transports the chosen lines use (the user's own lines can mix them)
     const kinds = new Set(bridges.map((b) => b.split(' ')[0]));

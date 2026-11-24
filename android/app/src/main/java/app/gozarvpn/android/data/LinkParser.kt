@@ -343,6 +343,36 @@ object LinkParser {
         return Parsed(remark, protocol, "outbound", JsonObject(m).toString())
     }
 
+    private val SINGBOX_PROXY_TYPES = setOf("vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic", "anytls")
+
+    /**
+     * sing-box / Hiddify JSON (whole-line // comments allowed): a list of outbounds or a config with
+     * "outbounds". sing-box proxy outbounds are kept as they are; a "direct" one is a "serverless"
+     * profile (one entry, see SingboxConfig). Hiddify-only finalmask tricks are not in sing-box.
+     */
+    fun parseSingboxJson(text: String): Pair<List<Parsed>, Int>? {
+        if (!Regex("^\\s*(//|\\[|\\{)").containsMatchIn(text)) return null
+        val clean = text.lines().filterNot { it.trimStart().startsWith("//") }.joinToString("\n")
+        val root = runCatching { Json.parseToJsonElement(clean) }.getOrNull() ?: return null
+        val list = (root as? JsonArray) ?: ((root as? JsonObject)?.get("outbounds") as? JsonArray) ?: return null
+        val objs = list.mapNotNull { it as? JsonObject }
+        if (objs.none { it.str("type") != null }) return null
+        val out = mutableListOf<Parsed>()
+        var failed = 0
+        for (o in objs) {
+            val type = o.str("type") ?: continue
+            val name = o.str("tag") ?: type
+            when {
+                type == "direct" -> if (out.none { it.protocol == "serverless" })
+                    out += Parsed("بدون سرور (Serverless)", "serverless", "outbound", buildJsonObject { put("type", "direct") }.toString())
+                type in SINGBOX_PROXY_TYPES && o.str("server") != null ->
+                    out += Parsed(name, type, "outbound", JsonObject(o - "tag" - "detour").toString())
+                type !in setOf("selector", "urltest", "block", "dns") -> { failed++; LogBuffer.add("نوع $type پشتیبانی نمی‌شود: $name") }
+            }
+        }
+        return out to failed
+    }
+
     private fun parseXrayArray(text: String): Pair<List<Parsed>, Int>? {
         val arr = try { Json.parseToJsonElement(text) as? JsonArray } catch (_: Exception) { null } ?: return null
         if (arr.isEmpty() || (arr[0] as? JsonObject)?.get("outbounds") !is JsonArray) return null
@@ -400,6 +430,7 @@ object LinkParser {
         if (AwgConf.looksLikeConf(body)) return runCatching { listOf(parseConf(body)) to 0 }
             .getOrElse { LogBuffer.add("خواندن فایل کانفیگ ناموفق: ${it.message}"); emptyList<Parsed>() to 1 }
         parseXrayArray(body)?.let { return it }
+        parseSingboxJson(body)?.let { return it }
         if (!Regex("^(vless|vmess|trojan|ss|wireguard|wg)://", RegexOption.MULTILINE).containsMatchIn(body)) {
             body = runCatching { b64(body) }.getOrDefault(body)
         }

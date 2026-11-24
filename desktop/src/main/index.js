@@ -1599,6 +1599,21 @@ function registerIpc() {
     return true;
   });
 
+  // "delete failed": the configs whose last test failed, except the active one and favourites
+  ipcMain.handle('v2ray:deleteFailed', () => {
+    const configs = store.get('v2rayConfigs');
+    const results = store.get('v2rayTestResults') || {};
+    const active = store.get('activeV2rayConfig');
+    let removed = 0;
+    for (const id of Object.keys(configs)) {
+      const r = results[id];
+      if (r && r.ok === false && id !== active && !configs[id].favorite) { delete configs[id]; delete results[id]; removed++; }
+    }
+    store.set('v2rayConfigs', configs);
+    store.set('v2rayTestResults', results);
+    return removed;
+  });
+
   ipcMain.handle('v2ray:setActive', (_e, id) => {
     store.set('activeV2rayConfig', id);
     return true;

@@ -590,11 +590,20 @@ async function enableSystemProxy(manager, state, ui) {
           const statsApi = { port: await openvpn.freePort(), secret: crypto.randomBytes(16).toString('hex') };
           routerManager.start(singboxUpdater.exePath, state.address, { mixedListen: ROUTER_ADDR, routing: r, rulesUserDir, statsApi });
           liveStats.api = statsApi;
-          const ok = await new Promise((resolve) => {
-            const t = setTimeout(() => resolve(false), 8000);
-            const on = (s) => { if (s.status === 'up') { clearTimeout(t); resolve(true); } else if (!s.running) { clearTimeout(t); resolve(false); } else routerManager.once('status', on); };
-            routerManager.once('status', on);
+          // ready once its listener answers: the router logs at "warn", so the INFO line "sing-box
+          // started" (which sets status 'up') never came and the router was always given up on
+          const [rh, rp] = ROUTER_ADDR.split(':');
+          const canConnect = () => new Promise((resolve) => {
+            const c = require('net').connect(Number(rp), rh);
+            c.setTimeout(500, () => { c.destroy(); resolve(false); });
+            c.on('connect', () => { c.destroy(); resolve(true); });
+            c.on('error', () => resolve(false));
           });
+          let ok = false;
+          for (let i = 0; i < 32 && !ok && routerManager.isRunning(); i++) {
+            ok = await canConnect();
+            if (!ok) await new Promise((r) => setTimeout(r, 250));
+          }
           if (ok) {
             await systemProxy.enable(ROUTER_ADDR, ui.socksOnlySystemProxy ? null : ROUTER_ADDR);
             manager.log('info', `[gui] مسیر ترافیک: ${r.mode === 'iran' ? 'ایران مستقیم، بقیه از VPN' : r.mode === 'custom' ? 'فقط لیست من از VPN' : 'لیست‌های شما'} (روتر محلی ${ROUTER_ADDR})`);

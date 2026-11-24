@@ -164,6 +164,9 @@ class TunManager extends EventEmitter {
     });
     this.proc = proc;
     this._setStatus('starting');
+    // at log level "warn" sing-box prints nothing once it is up (its "sing-box started" line is INFO):
+    // still running a moment later means up (a config or adapter error exits at once)
+    setTimeout(() => { if (this.proc === proc && this.status === 'starting') this._setStatus('up'); }, 2000);
 
     const handleChunk = (raw) => {
       for (const rawLine of raw.toString('utf8').split(/\r?\n/)) {

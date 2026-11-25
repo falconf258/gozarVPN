@@ -13,6 +13,7 @@ const { IpScanner, parseCandidatesFile } = require('./ipScanner');
 const { SingboxManager } = require('./singboxManager');
 const { SingboxUpdater } = require('./singboxUpdater');
 const { TunManager, isElevated } = require('./tunManager');
+const adminTask = require('./adminTask');
 const { MihomoManager } = require('./mihomoManager');
 const { BinaryUpdater } = require('./binaryUpdater');
 const { TorManager, TorBundle, BridgeStore, MODES: TOR_MODES } = require('./torManager');
@@ -828,6 +829,13 @@ function registerIpc() {
 
   ipcMain.handle('tun:state', () => tunManager.getState());
   ipcMain.handle('app:isElevated', () => isElevated());
+  ipcMain.handle('adminTask:get', async () => ({ reason: adminTask.unsupportedReason(), on: !!store.get('ui').adminAlways && (await adminTask.exists()) }));
+  ipcMain.handle('adminTask:set', async (_e, on) => {
+    const elevated = await isElevated();
+    const ok = on ? await adminTask.register(elevated) : await adminTask.unregister(elevated);
+    if (ok) store.set('ui', { ...store.get('ui'), adminAlways: !!on });
+    return ok;
+  });
   ipcMain.handle('app:relaunchAsAdmin', async () => {
     // Re-launch the same executable elevated (UAC prompt) and quit this
     // instance. The single-instance lock is released first, otherwise the
@@ -1656,6 +1664,13 @@ app.whenReady().then(async () => {
     }
     app.exit(0); // not app.quit(): before-quit would stop engines and the kill switch of the other copy
     return;
+  }
+  // "always as administrator": a normal launch hands over to the elevated copy the task starts
+  if (store.get('ui').adminAlways && !process.argv.includes(adminTask.FROM_TASK) && !adminTask.unsupportedReason()
+      && !(await isElevated()) && (await adminTask.exists())) {
+    app.releaseSingleInstanceLock();
+    if (await adminTask.start()) { app.exit(0); return; }
+    app.requestSingleInstanceLock(); // the task did not start: carry on without admin rights
   }
   listenInstancePipe();
   ensureCoreSeeded();

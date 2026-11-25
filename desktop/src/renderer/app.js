@@ -334,6 +334,20 @@ function wireTunMode() {
   });
   document.getElementById('ui-tun-mode').addEventListener('change', (e) => setTunMode(e.target.checked));
   document.getElementById('relaunch-admin').addEventListener('click', () => window.aether.relaunchAsAdmin());
+  const always = document.getElementById('ui-admin-always');
+  window.aether.getAdminTask().then(({ reason, on }) => {
+    always.checked = on;
+    if (reason) { always.disabled = true; document.getElementById('admin-always-hint').textContent = reason; }
+  });
+  always.addEventListener('change', async () => {
+    always.disabled = true;
+    const want = always.checked;
+    let ok = false;
+    try { ok = await window.aether.setAdminTask(want); } catch (err) { await uiAlert(err.message || err); }
+    if (!ok) always.checked = !want;
+    else uiToast(want ? 'از این به بعد برنامه بدون پرسیدن با دسترسی مدیر باز می‌شود.' : 'اجرای خودکار با دسترسی مدیر خاموش شد.');
+    always.disabled = false;
+  });
   window.aether.isElevated().then((elevated) => {
     const s = document.getElementById('admin-status');
     if (s) s.textContent = elevated ? 'برنامه با دسترسی Administrator اجرا شده است ✓' : 'برنامه بدون دسترسی Administrator اجرا شده است.';

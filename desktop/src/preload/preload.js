@@ -118,6 +118,8 @@ contextBridge.exposeInMainWorld('aether', {
   onCoreLogBatch: (cb) => ipcRenderer.on('core:logBatch', (_e, data) => cb(data)),
   getTunState: () => ipcRenderer.invoke('tun:state'),
   isElevated: () => ipcRenderer.invoke('app:isElevated'),
+  getAdminTask: () => ipcRenderer.invoke('adminTask:get'),
+  setAdminTask: (on) => ipcRenderer.invoke('adminTask:set', on),
   killSwitchState: () => ipcRenderer.invoke('killswitch:state'),
   listOpenvpn: () => ipcRenderer.invoke('openvpn:list'),
   importOpenvpnFiles: () => ipcRenderer.invoke('openvpn:importFiles'),

@@ -117,6 +117,8 @@ const routingRules = require('./routing');
 const awg = require('./awg');
 // AmneziaWG entries: wireproxy-awg serves a local SOCKS port that sing-box then uses as its outbound
 const awgHelper = new awg.AwgHelper((level, text) => singboxManager.log(level, text));
+const warpScan = require('./warpScan');
+const warpScanner = new warpScan.WarpScan();
 const rulesUserDir = path.join(app.getPath('userData'), 'rules');
 const ROUTER_ADDR = '127.0.0.1:2080';
 function uiRouting() {
@@ -641,6 +643,16 @@ async function enableSystemProxyFallback(manager, socksAddr, ui) {
  * touched. If TUN can't start (not elevated / sing-box missing) we fall
  * back to the system proxy rather than leaving the user without internet.
  */
+/** IPs of the active AmneziaWG server, kept out of the TUN so its UDP goes straight to the network card. */
+async function awgEndpointIps() {
+  const cfg = activeEngine() === 'singbox' && activeV2rayConfig();
+  const ep = cfg && cfg.awg && awg.endpoint(cfg.awg.conf);
+  if (!ep) return [];
+  const host = ep.replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  if (require('net').isIP(host)) return [host];
+  try { return (await require('dns').promises.lookup(host, { all: true })).map((a) => a.address); } catch { return []; }
+}
+
 async function startTunOver(manager, socksAddr, ui) {
   if (tunManager.isRunning()) return;
   if (!(await isElevated())) {
@@ -661,7 +673,9 @@ async function startTunOver(manager, socksAddr, ui) {
   try {
     manager.log('info', `[gui] در حال ساخت آداپتور TUN (GozarTun) روی ${socksAddr}…`);
     const statsApi = { port: await openvpn.freePort(), secret: crypto.randomBytes(16).toString('hex') };
-    tunManager.start(singboxUpdater.exePath, socksAddr, { remoteDns: ui.tunDns || '1.1.1.1', routing: uiRouting(), rulesUserDir, statsApi });
+    const excludeAddresses = await awgEndpointIps();
+    if (excludeAddresses.length) manager.log('info', `[gui] TUN route exclude (AmneziaWG endpoint): ${excludeAddresses.join(', ')}`);
+    tunManager.start(singboxUpdater.exePath, socksAddr, { remoteDns: ui.tunDns || '1.1.1.1', routing: uiRouting(), rulesUserDir, statsApi, excludeAddresses });
     liveStats.api = statsApi;
   } catch (err) {
     manager.log('error', `[gui] TUN start failed: ${err.message}`);
@@ -841,9 +855,13 @@ function registerIpc() {
     // instance. The single-instance lock is released first, otherwise the
     // elevated copy would see us still holding it and exit immediately.
     if (!isWindows) return false;
-    const exe = process.execPath.replace(/'/g, "''");
+    // Portable: our exe lives in the launcher's temp folder, which the launcher deletes as soon
+    // as this copy exits, so starting it again would leave the new copy without ffmpeg.dll and
+    // its other files. Start the portable launcher itself; it unpacks a fresh copy.
+    const portableExe = process.env.PORTABLE_EXECUTABLE_FILE;
+    const exe = (portableExe || process.execPath).replace(/'/g, "''");
     const args = process.argv.slice(1).map((a) => `'${a.replace(/'/g, "''")}'`).join(',');
-    const cwd = process.cwd().replace(/'/g, "''");
+    const cwd = ((portableExe && process.env.PORTABLE_EXECUTABLE_DIR) || process.cwd()).replace(/'/g, "''");
     const cmd = `Start-Process -FilePath '${exe}' ${args ? `-ArgumentList ${args} ` : ''}-WorkingDirectory '${cwd}' -Verb RunAs`;
     quitting = true;
     coreManager.stop();
@@ -1120,6 +1138,16 @@ function registerIpc() {
   ipcMain.handle('app:openReleases', () => shell.openExternal(RELEASES_PAGE));
   ipcMain.handle('app:updateInfo', () => ({ portable: !!selfUpdater.portableDir, found: selfUpdater.found, downloaded: !!selfUpdater.downloaded }));
   ipcMain.handle('app:openExternal', (_e, url) => shell.openExternal(url));
+  // "What's new" once after an update, from the bundled whatsnew.json; recorded as seen as soon as it is handed out
+  ipcMain.handle('app:whatsNew', () => {
+    const version = app.getVersion();
+    const seen = store.get('lastSeenVersion');
+    if (seen === version) return null;
+    store.set('lastSeenVersion', version);
+    if (!seen && store.freshInstall) return null;
+    const entry = require('./whatsnew.json')[version];
+    return entry && entry.fa && entry.fa.length ? { version, fa: entry.fa, en: entry.en || [] } : null;
+  });
 
   // --- IP scanner (finds candidate clean IPs to force as AETHER_PEER) ---
   ipcMain.handle('scanner:hasScanner', () => ipScanner.hasScanner());
@@ -1576,6 +1604,50 @@ function registerIpc() {
     return { added: added.length, id: added[0].id };
   });
 
+  // Find WARP addresses that work on this network (warpscout), scanning with our own WARP keys.
+  const warpGroup = () => Object.values(store.get('v2rayGroups') || {}).find((g) => g.name === 'Cloudflare WARP') || createGroup({ name: 'Cloudflare WARP', sourceUrl: null });
+  ipcMain.handle('warpScan:start', async () => {
+    // through our own TUN the scan would measure the tunnel, not this network
+    if (tunManager.isRunning()) throw new Error('حالت TUN روشن است و اسکن از داخل تونل انجام می‌شود، پس نتیجه‌اش درباره‌ی اینترنت شما نیست. اول اتصال را قطع کنید. / TUN is on: disconnect first, otherwise the scan measures the tunnel, not your network.');
+    let warp = Object.values(store.get('v2rayConfigs')).find((c) => c.protocol === 'wireguard' && c.endpoint && /warp/i.test(c.name || ''));
+    if (!warp) {
+      send('warpScan:event', { event: 'status', text: 'register' });
+      const r = await tryDirectThenTunnel((addr) => registerWarp(addr), anyLiveTunnelSocksAddress());
+      warp = storeImportedResults([r], {}, warpGroup())[0];
+    }
+    const out = await warpScanner.run(warpScan.accountFrom(warp.endpoint), (ev) => send('warpScan:event', ev));
+    // the best ones stay (settings file) for picking another address later without scanning
+    const best = warpScan.sortHits(out.result.working);
+    if (out.conf && best.length) store.set('warpScanSaved', { time: Date.now(), conf: out.conf, working: best.slice(0, 10) });
+    return out.result;
+  });
+  ipcMain.handle('warpScan:cancel', () => warpScanner.cancel());
+  // the saved scan without its template (which holds the WARP private key)
+  ipcMain.handle('warpScan:saved', () => {
+    const s = store.get('warpScanSaved');
+    return s ? { time: s.time, working: s.working, inUse: awgEndpointOf(activeV2rayConfig()) } : null;
+  });
+  const awgEndpointOf = (cfg) => (cfg && cfg.awg ? awg.endpoint(cfg.awg.conf) : null);
+  // Selects the AmneziaWG config for one saved endpoint in the WARP group (made once per address).
+  const useWarpEndpoint = (endpoint) => {
+    const saved = store.get('warpScanSaved');
+    const hit = saved && (saved.working || []).find((w) => w.endpoint === endpoint);
+    if (!hit) throw new Error('این آدرس در اسکن ذخیره‌شده نیست؛ دوباره اسکن کنید.');
+    const group = warpGroup();
+    const same = Object.values(store.get('v2rayConfigs')).find((c) => c.groupId === group.id && awgEndpointOf(c) === endpoint);
+    const cfg = same || storeImportedResults([{ awg: { conf: warpScan.confFor(saved.conf, endpoint) }, remark: `WARP AmneziaWG · ${hit.node || '?'} · ${endpoint}`, protocol: 'amneziawg', warning: null }], {}, group)[0];
+    store.set('activeV2rayConfig', cfg.id);
+    return { id: cfg.id, name: cfg.name, endpoint };
+  };
+  ipcMain.handle('warpScan:use', (_e, endpoint) => useWarpEndpoint(endpoint));
+  // the saved address after the one in use (the best one if no scanned address is in use)
+  ipcMain.handle('warpScan:next', () => {
+    const saved = store.get('warpScanSaved');
+    const next = saved && warpScan.nextHit(saved.working || [], awgEndpointOf(activeV2rayConfig()));
+    if (!next) throw new Error(saved ? 'آدرس دیگری در اسکن ذخیره‌شده نیست؛ دوباره اسکن کنید.' : 'اسکن ذخیره‌شده‌ای نیست؛ اول اسکن کنید.');
+    return useWarpEndpoint(next.endpoint);
+  });
+
   ipcMain.handle('v2ray:testGroup', (_e, groupId) => runTests(configsOfGroup(groupId)));
   ipcMain.handle('v2ray:testAll', () => runTests(Object.values(store.get('v2rayConfigs'))));
   ipcMain.handle('v2ray:testCancel', () => { if (testRun) testRun.cancelled = true; return !!testRun; });
@@ -1726,6 +1798,7 @@ app.on('before-quit', () => {
   psiphonManager.stop();
   openvpnManager.stop();
   awgHelper.stop();
+  warpScanner.cancel();
   tunManager.stop();
   routerManager.stop();
   if (systemProxy.applied) systemProxy.restore().catch(() => {});

@@ -14,12 +14,18 @@ if not exist %GOZAR_SRC%\awg-out mkdir %GOZAR_SRC%\awg-out
 set GOOS=windows
 set GOARCH=amd64
 go build -trimpath -ldflags "-s -w" -o %GOZAR_SRC%\awg-out\awg-proxy.exe ./cmd/wireproxy || exit /b 1
-set GOOS=linux
+rem GOOS=android, not linux: a linux build opens a netlink route socket that Android refuses
+rem ("Unable to update bind: permission denied"). android/arm needs cgo, so armv7 uses the NDK clang.
+set GOOS=android
 set GOARCH=arm64
 go build -trimpath -ldflags "-s -w" -o %GOZAR_SRC%\awg-out\awg-proxy-arm64 ./cmd/wireproxy || exit /b 1
 set GOARCH=arm
 set GOARM=7
+set CGO_ENABLED=1
+set "CC=%ANDROID_NDK_HOME%\toolchains\llvm\prebuilt\windows-x86_64\bin\armv7a-linux-androideabi26-clang.cmd"
 go build -trimpath -ldflags "-s -w" -o %GOZAR_SRC%\awg-out\awg-proxy-armv7 ./cmd/wireproxy || exit /b 1
+set CGO_ENABLED=0
+set CC=
 for %%f in (%GOZAR_SRC%\awg-out\awg-proxy.exe %GOZAR_SRC%\awg-out\awg-proxy-arm64 %GOZAR_SRC%\awg-out\awg-proxy-armv7) do certutil -hashfile %%f SHA256 | findstr /v "hash CertUtil"
 echo BUILD_OK
 pause

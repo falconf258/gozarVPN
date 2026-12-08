@@ -16,9 +16,13 @@ android/app/src/main/jniLibs/
 desktop/resources/core/*.exe
 desktop/resources/psiphon/*.exe
 desktop/resources/awg/*.exe
+desktop/resources/warpscout/*.exe
+desktop/resources/tor-pt/*.exe
 
 # signing keys and secrets never go in the repository
 *.jks
 *.keystore
 keystore.properties
 .env
+# local test-build log (machine paths)
+CHANGELOG-test.md

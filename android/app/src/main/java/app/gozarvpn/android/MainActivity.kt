@@ -35,6 +35,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        app.gozarvpn.android.data.CrashLog.install(this)
+        if (savedInstanceState == null && app.gozarvpn.android.data.CrashLog.report(this))
+            vm.showMessage("برنامه دفعه‌ی قبل ناگهان بسته شد. دلیلش در تب «لاگ» آمده؛ اگر خواستید آن را کپی کنید و بفرستید.")
         handleIntent(intent)
         setContent {
             GozarTheme {
@@ -75,6 +78,16 @@ class MainActivity : ComponentActivity() {
         var asking by remember { mutableStateOf(false) }
         var promptShown by remember { mutableStateOf(false) }
         var prompt by remember { mutableStateOf<String?>(null) }
+        // "what's new" once after an update; on a fresh install the version is only recorded
+        var whatsNew by remember { mutableStateOf<List<String>?>(null) }
+        LaunchedEffect(Unit) {
+            val seen = vm.repo.state.value.settings.lastSeenVersion
+            if (seen == installed) return@LaunchedEffect
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            val items = if (WhatsNew.shouldShow(seen, installed, pi.firstInstallTime == pi.lastUpdateTime))
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { WhatsNew.items(this@MainActivity, installed) } else emptyList()
+            if (items.isEmpty()) vm.repo.updateSettings { it.copy(lastSeenVersion = installed) } else whatsNew = items
+        }
         // On launch and whenever the app comes back to the front: GitHub is asked at most every
         // few hours (one small request, through the tunnel when GitHub is blocked); failures stay silent.
         val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
@@ -162,8 +175,13 @@ class MainActivity : ComponentActivity() {
             }
         }
         // shown once per session, never over a permission dialog or while a connection is starting
+        val wn = whatsNew
+        if (wn != null && !asking) WhatsNewDialog(installed, wn) {
+            whatsNew = null
+            vm.repo.updateSettings { it.copy(lastSeenVersion = installed) }
+        }
         val p = prompt
-        if (p != null && !asking && vpn.status != VpnStatus.Starting) UpdateDialog(
+        if (p != null && wn == null && !asking && vpn.status != VpnStatus.Starting) UpdateDialog(
             version = p,
             notes = AppUpdate.found.collectAsStateWithLifecycle().value?.takeIf { it.version == p }?.notes.orEmpty(),
             onUpdate = { promptShown = true; prompt = null; AppUpdate.startDownload.value = true; tab = 3 },

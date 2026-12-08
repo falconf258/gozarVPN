@@ -5,6 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.gozarvpn.android.core.ProxyCores
 import app.gozarvpn.android.data.*
+import app.gozarvpn.android.vpn.GozarVpnService
+import app.gozarvpn.android.vpn.VpnStatus
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -62,6 +64,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cancelTest() { testJob?.cancel() }
 
     fun consumeMessage() { _message.value = null }
+    fun showMessage(text: String) { _message.value = text }
 
     fun importText(text: String, groupName: String) {
         viewModelScope.launch {
@@ -275,4 +278,76 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    data class WarpScanUi(
+        val running: Boolean = false, val status: String? = null, val done: Int = 0, val total: Int = 0,
+        val found: Int = 0, val hits: List<WarpScan.Hit> = emptyList(),
+    )
+
+    private val _warpScan = MutableStateFlow(WarpScanUi())
+    val warpScan: StateFlow<WarpScanUi> = _warpScan
+    private val scanner = WarpScan()
+
+    /** Scans WARP endpoints with the keys of the app's WARP config (registers one first if there is none). */
+    fun startWarpScan() {
+        if (_warpScan.value.running) return
+        // through our own VPN the scan would measure the tunnel, not this network
+        if (GozarVpnService.state.value.status.let { it != VpnStatus.Stopped && it != VpnStatus.Error }) {
+            _warpScan.value = WarpScanUi(status = "اول اتصال را قطع کنید؛ وقتی VPN روشن است اسکن از داخل تونل انجام می‌شود و نتیجه‌اش درباره‌ی اینترنت شما نیست.")
+            return
+        }
+        val ctx = getApplication<Application>()
+        val phases = mapOf("ports" to "پیدا کردن پورت‌های باز", "tunnels" to "امتحان آدرس‌ها", "speed" to "تست سرعت")
+        _warpScan.value = WarpScanUi(running = true, status = "در حال شروع اسکن…")
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                var warp = state.value.configs.firstOrNull { it.protocol == "wireguard" && it.kind == "endpoint" && it.name.contains("WARP", true) }
+                if (warp == null) {
+                    _warpScan.value = _warpScan.value.copy(status = "اول یک اکانت WARP ساخته می‌شود…")
+                    repo.addParsed(listOf(Warp.register()), "Cloudflare WARP", null)
+                    warp = state.value.configs.first { it.protocol == "wireguard" && it.kind == "endpoint" && it.name.contains("WARP", true) }
+                }
+                var found = 0
+                val r = scanner.run(ctx, warp.json,
+                    onProgress = { ph, d, t ->
+                        _warpScan.value = _warpScan.value.copy(done = d, total = t,
+                            status = "${phases[ph] ?: ph}: $d از $t" + if (found > 0) " · $found آدرس کار کرد" else "")
+                    },
+                    onHit = { found++ },
+                )
+                // the best ones stay (state.json) for picking another address later without scanning
+                if (r.conf != null && r.working.isNotEmpty()) repo.saveWarpScan(WarpScanSaved(System.currentTimeMillis(), r.conf, r.working.take(10)))
+                val torn = if (r.torn > 0) " (${r.torn} آدرس وصل شد ولی بعد قطع شد)" else ""
+                _warpScan.value = WarpScanUi(status = if (r.working.isNotEmpty())
+                    "${r.working.size} آدرس از ${r.total} روی شبکه‌ی شما کار کرد$torn. ${minOf(10, r.working.size)} آدرس بهتر ذخیره شد؛ روی «استفاده» بزنید تا پروفایل AmneziaWG ساخته شود."
+                else "هیچ‌کدام از ${r.total} آدرس امتحان‌شده روی شبکه‌ی شما کار نکرد$torn. WARP فعلاً روی این شبکه کار نمی‌کند؛ موتور دیگری را امتحان کنید.")
+            } catch (t: Throwable) {
+                _warpScan.value = WarpScanUi(status = "خطا: ${t.message}")
+            }
+        }
+    }
+
+    fun cancelWarpScan() { scanner.cancel() }
+
+    /** Selects [hit] of the saved scan as an AmneziaWG config in the "Cloudflare WARP" group (made once per address). */
+    fun useWarpEndpoint(hit: WarpScan.Hit) {
+        val tpl = state.value.warpScan?.conf ?: run { _message.value = "اسکن ذخیره‌شده‌ای نیست؛ اول اسکن کنید."; return }
+        runCatching {
+            val p = LinkParser.parseConf(WarpScan.confFor(tpl, hit.endpoint), "WARP AmneziaWG · ${hit.node ?: "?"} · ${hit.endpoint}")
+            repo.selectOrAddAwg(p, hit.endpoint, "Cloudflare WARP")
+        }.onSuccess {
+            val connected = GozarVpnService.state.value.status == VpnStatus.Connected
+            _message.value = "پروفایل «${it.name}» انتخاب شد. " + if (connected) "برای استفاده، اتصال را قطع و دوباره وصل کنید." else "حالا وصل شوید."
+        }.onFailure { _message.value = "خطا: ${it.message}" }
+    }
+
+    /** The saved address after the one in use (the best one if a scanned address is not in use). */
+    fun useNextWarp() {
+        val saved = state.value.warpScan ?: run { _message.value = "اسکن ذخیره‌شده‌ای نیست؛ اول اسکن کنید."; return }
+        val current = repo.awgEndpoint(state.value.configs.firstOrNull { it.id == state.value.activeId })
+        val next = WarpScan.next(saved.hits, current) ?: run { _message.value = "آدرس دیگری در اسکن ذخیره‌شده نیست؛ دوباره اسکن کنید."; return }
+        useWarpEndpoint(next)
+    }
+
+    override fun onCleared() { scanner.cancel() }
 }

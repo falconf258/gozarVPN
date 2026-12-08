@@ -41,6 +41,7 @@ Downloaded by `android/tools/fetch-armv7.js` from the official releases, each ch
 |---|---|---|
 | `psiphon/psiphon-tunnel-core.exe` | same fork and commit, Go 1.26.3, `desktop/scripts/build-psiphon-win.cmd`; identical to `pt/psiphon-tunnel-core.exe` in the official Aether v2.4.0 Windows zip | `A6FC6094E169B61EED5FB51F7267A8EE2C648765C3E1C9A6CD88AFFE63AB4F29` |
 | `tor-pt/lyrebird.exe` | lyrebird 0.8.1 (BSD-3-Clause) from the official Tor Expert Bundle 15.0.25 for Windows x86_64 (bundle SHA-256 `C1988C701DE2F24F7D098D1D6D7F507B58F27740D097F29C246E0524D639B252`); used with any Tor version because lyrebird 0.10.0 (Tor 16) fails on many webtunnel bridges | `6E218E85F9A7AE2481F5402DED822471A9A9D0C7E66B05DB3842B93FA5C1F02E` |
+| `warpscout/warpscout.exe` | WARPSCOUT 0.19.0 (MIT), [vernette/warpscout](https://github.com/vernette/warpscout) tag `v0.19.0` (commit `2ffee8f`), Go 1.27.2: `CGO_ENABLED=0 go build -trimpath -buildvcs=false -ldflags "-s -w -X main.version=0.19.0"`; WARP endpoint scanner behind "find the best WARP address" | `303DEF4276DACAAA4D68AE71E245FB5C0A4910BFC6CAFABE97A13586FE6F7A74` |
 
 The Windows app downloads the other engines itself (Aether, sing-box, mihomo, Tor) from their
 official releases and checks their published SHA-256.

@@ -16,8 +16,8 @@ android {
         applicationId = "app.gozarvpn.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 29
-        versionName = "0.14.1"
+        versionCode = 34
+        versionName = "0.15.4"
         // Built per CPU: arm64-v8a (ARMv8 64-bit, almost every phone since ~2017) and armeabi-v7a (old 32-bit phones); see splits below
     }
 

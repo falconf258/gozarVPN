@@ -281,6 +281,19 @@
           </p>
           <div class="btn-row"><button id="v2ray-warp-btn" class="btn primary">ساخت و افزودن WARP</button></div>
           <div id="v2ray-warp-status" class="update-status"></div>
+          <h4 style="margin:14px 0 4px">پیدا کردن بهترین آدرس WARP</h4>
+          <p class="muted" style="font-size:12.5px">
+            اگر WARP وصل نمی‌شود، این دکمه آدرس‌های WARP کلودفلر را با AmneziaWG روی اینترنت خود شما امتحان می‌کند (حدود یک دقیقه) و آن‌هایی را که واقعاً کار می‌کنند با پینگ و افت بسته نشان می‌دهد. اسکن با کلیدهای همان WARP شما انجام می‌شود و چیزی به سرور ما فرستاده نمی‌شود. نتیجه فقط درباره‌ی شبکه‌ی فعلی شماست. قبل از اسکن، اگر در حالت TUN وصل هستید، اتصال را قطع کنید.
+          </p>
+          <div class="btn-row">
+            <button id="warp-scan-btn" class="btn">پیدا کردن بهترین آدرس WARP</button>
+            <button id="warp-scan-cancel" class="btn ghost" hidden>لغو اسکن</button>
+            <button id="warp-scan-next" class="btn ghost" hidden>آدرس بعدی</button>
+          </div>
+          <div class="progress" id="warp-scan-progress"><div class="progress-bar" id="warp-scan-progress-bar"></div></div>
+          <div id="warp-scan-status" class="update-status"></div>
+          <div id="warp-scan-saved" class="muted" style="font-size:12.5px"></div>
+          <div id="warp-scan-list" class="node-list"></div>
         </div>
 
         <div class="card">

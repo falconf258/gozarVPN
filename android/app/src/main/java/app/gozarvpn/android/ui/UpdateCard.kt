@@ -93,7 +93,7 @@ fun UpdateCard(vm: AppViewModel, app: AppState) {
             val p = progress
             when {
                 p != null -> {
-                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { fraction(p, 1f) }, modifier = Modifier.fillMaxWidth())
                     TextButton({ cancel = true }) { Text("لغو دانلود") }
                 }
                 apk == null -> Button({ scope.launch { download(f) } }) { Text("دانلود ${f.version}") }

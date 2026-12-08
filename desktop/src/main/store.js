@@ -9,6 +9,8 @@ const Store = require('electron-store');
 // damaged file (disk error, manual edit) restores configs instead of losing them.
 const file = path.join(app.getPath('userData'), 'gozarvpn-config.json');
 const backup = `${file}.bak`;
+// no settings file yet = fresh install (no "what's new" then, only the version is recorded)
+const freshInstall = !fs.existsSync(file);
 const readsAsJson = (p) => { try { JSON.parse(fs.readFileSync(p, 'utf8')); return true; } catch { return false; } };
 if (fs.existsSync(file) && !readsAsJson(file) && fs.existsSync(backup) && readsAsJson(backup)) {
   fs.copyFileSync(file, `${file}.broken-${Date.now()}`);
@@ -52,4 +54,5 @@ const store = new Store({
 
 try { if (readsAsJson(file)) fs.copyFileSync(file, backup); } catch { /* backup is best-effort */ }
 
+store.freshInstall = freshInstall;
 module.exports = store;

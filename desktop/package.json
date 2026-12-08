@@ -1,7 +1,7 @@
 {
   "name": "gozarvpn",
   "productName": "GozarVpn",
-  "version": "1.22.1",
+  "version": "1.22.4",
   "description": "GozarVpn — Windows client for Aether, V2ray/Xray, Clash, Tor and Psiphon",
   "author": "Ali (hermoso)",
   "license": "See LICENSE",
@@ -66,7 +66,8 @@
       "artifactName": "${productName}-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "${productName}-Portable-${version}.${ext}"
+      "artifactName": "${productName}-Portable-${version}.${ext}",
+      "unpackDirName": true
     },
     "nsis": {
       "oneClick": false,

@@ -30,13 +30,18 @@ const routing = require('./routing');
  * NIC.
  */
 const TUN_EXE_NAME = 'gozar-tun.exe';
-const DEFAULT_BYPASS_PROCESSES = ['aether.exe', 'sing-box.exe', 'mihomo.exe', 'cfst.exe', 'tor.exe', 'lyrebird.exe', 'snowflake-client.exe', TUN_EXE_NAME];
+// awg-proxy.exe (AmneziaWG) and psiphon-tunnel-core.exe send their own tunnel packets too: without them here
+// the TUN loops those packets back into themselves (endless upload, nothing comes back)
+const DEFAULT_BYPASS_PROCESSES = ['aether.exe', 'sing-box.exe', 'mihomo.exe', 'cfst.exe', 'tor.exe', 'lyrebird.exe', 'snowflake-client.exe', 'awg-proxy.exe', 'psiphon-tunnel-core.exe', TUN_EXE_NAME];
 
 /**
  * opts.routing / opts.rulesUserDir: Iran-direct routing (see routing.js).
  * opts.mixedListen ('127.0.0.1:2080'): build the system-proxy "router" instead: a local
  * HTTP+SOCKS listener applying the same rules in front of the engine, no adapter, no admin.
  * opts.statsApi ({ port, secret }): a local-only Clash API, read for the byte totals (liveStats.js).
+ * opts.excludeAddresses (['188.114.96.116']): kept out of the TUN routes, so Windows sends them
+ * straight to the real network card. An engine's UDP server needs this: the process-name rule
+ * alone did not keep AmneziaWG's handshakes alive.
  */
 function buildTunConfig(upstreamSocks, opts = {}) {
   const [host, portStr] = upstreamSocks.split(':');
@@ -67,7 +72,10 @@ function buildTunConfig(upstreamSocks, opts = {}) {
         mtu: 9000,
         auto_route: true,
         strict_route: true,
-        stack: opts.stack || 'mixed'
+        stack: opts.stack || 'mixed',
+        ...(opts.excludeAddresses && opts.excludeAddresses.length
+          ? { route_exclude_address: opts.excludeAddresses.map((ip) => (ip.includes(':') ? `${ip}/128` : `${ip}/32`)) }
+          : {})
       }
     ],
     outbounds: [

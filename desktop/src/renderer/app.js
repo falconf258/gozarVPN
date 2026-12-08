@@ -1611,6 +1611,99 @@ async function wireV2rayTab() {
     }
   });
 
+  // ---- find the best WARP address (warpscout) ----
+  {
+    const scanBtn = document.getElementById('warp-scan-btn');
+    const cancelBtn = document.getElementById('warp-scan-cancel');
+    const statusEl = document.getElementById('warp-scan-status');
+    const listEl = document.getElementById('warp-scan-list');
+    const prog = document.getElementById('warp-scan-progress');
+    const bar = document.getElementById('warp-scan-progress-bar');
+    const phaseText = { ports: 'پیدا کردن پورت‌های باز', tunnels: 'امتحان آدرس‌ها', speed: 'تست سرعت' };
+    let found = 0;
+    window.aether.onWarpScanEvent((ev) => {
+      if (ev.event === 'status' && ev.text === 'register') statusEl.textContent = 'اول یک اکانت WARP ساخته می‌شود…';
+      else if (ev.event === 'progress') {
+        prog.classList.add('active');
+        bar.style.width = ev.total ? `${Math.round((ev.done * 100) / ev.total)}%` : '0%';
+        statusEl.textContent = `${phaseText[ev.phase] || ev.phase}: ${ev.done} از ${ev.total}${found ? ` · ${found} آدرس کار کرد` : ''}`;
+      } else if (ev.event === 'endpoint' && ev.endpoint && !ev.endpoint.torn) found += 1;
+    });
+    const nextBtn = document.getElementById('warp-scan-next');
+    const savedEl = document.getElementById('warp-scan-saved');
+    const ms = (v) => (v == null ? '—' : `${Math.round(v)}ms`);
+    const ago = (t) => {
+      const m = Math.max(0, Math.floor((Date.now() - t) / 60000));
+      return m < 1 ? 'همین الان' : m < 60 ? `${m} دقیقه پیش` : m < 1440 ? `${Math.floor(m / 60)} ساعت پیش` : `${Math.floor(m / 1440)} روز پیش`;
+    };
+    const applied = async (r) => {
+      statusEl.textContent = `پروفایل «${r.name}» در گروه «Cloudflare WARP» انتخاب شد. اگر وصل هستید، اتصال را قطع و دوباره وصل کنید؛ وگرنه حالا وصل شوید.`;
+      await refreshConfigList();
+      await renderSaved();
+    };
+    // the last scan's best addresses, kept across restarts (main process, settings file)
+    const renderSaved = async () => {
+      const s = await window.aether.getWarpScanSaved();
+      listEl.textContent = '';
+      nextBtn.hidden = !(s && s.working.length > 1);
+      scanBtn.textContent = s ? 'اسکن دوباره' : 'پیدا کردن بهترین آدرس WARP';
+      if (!s) { savedEl.textContent = ''; return; }
+      const old = Date.now() - s.time > 24 * 3600e3;
+      savedEl.textContent = `آخرین اسکن: ${ago(s.time)}${old ? ' · قدیمی (شاید بعضی آدرس‌ها دیگر کار نکنند)' : ''}`;
+      savedEl.style.color = old ? '#fbbf24' : '';
+      for (const w of s.working) {
+        let action;
+        if (w.endpoint === s.inUse) action = el('span', { class: 'muted' }, 'در حال استفاده');
+        else {
+          action = el('button', { class: 'btn small primary' }, 'استفاده');
+          action.addEventListener('click', async () => {
+            action.disabled = true;
+            try { await applied(await window.aether.useWarpEndpoint(w.endpoint)); } catch (err) { statusEl.textContent = `خطا: ${err.message || err}`; action.disabled = false; }
+          });
+        }
+        const where = [w.node, w.node_city].filter(Boolean).join(' · ');
+        listEl.appendChild(el('div', { class: 'node-row' }, [
+          el('span', { class: 'name', dir: 'ltr' }, `${w.endpoint}  ${where}`),
+          el('span', { class: 'muted' }, `پینگ ${ms(w.tun_ping_ms)} · افت ${w.loss_pct == null ? '—' : `${w.loss_pct}%`}`),
+          action
+        ]));
+      }
+    };
+    nextBtn.addEventListener('click', async () => {
+      nextBtn.disabled = true;
+      try { await applied(await window.aether.useNextWarpEndpoint()); } catch (err) { statusEl.textContent = `خطا: ${err.message || err}`; } finally { nextBtn.disabled = false; }
+    });
+    renderSaved().catch(() => {});
+    const render = async (result) => {
+      const rows = result.working || [];
+      const torn = (result.torn || []).length;
+      statusEl.textContent = rows.length
+        ? `${rows.length} آدرس از ${result.total} روی شبکه‌ی شما کار کرد${torn ? ` (${torn} آدرس وصل شد ولی بعد قطع شد)` : ''}. ${Math.min(10, rows.length)} آدرس بهتر ذخیره شد؛ روی «استفاده» بزنید تا پروفایل AmneziaWG ساخته شود.`
+        : `هیچ‌کدام از ${result.total} آدرس امتحان‌شده روی شبکه‌ی شما کار نکرد${torn ? ` (${torn} آدرس وصل شد ولی بعد قطع شد)` : ''}. WARP فعلاً روی این شبکه کار نمی‌کند؛ موتور دیگری را امتحان کنید.`;
+      await renderSaved();
+    };
+    scanBtn.addEventListener('click', async () => {
+      scanBtn.disabled = true;
+      cancelBtn.hidden = false;
+      listEl.textContent = '';
+      nextBtn.hidden = true;
+      found = 0;
+      bar.style.width = '0%';
+      statusEl.textContent = 'در حال شروع اسکن…';
+      try {
+        await render(await window.aether.startWarpScan());
+      } catch (err) {
+        statusEl.textContent = `خطا: ${err.message || err}`;
+        await renderSaved().catch(() => {}); // a failed or cancelled scan keeps the saved one
+      } finally {
+        scanBtn.disabled = false;
+        cancelBtn.hidden = true;
+        prog.classList.remove('active');
+      }
+    });
+    cancelBtn.addEventListener('click', () => window.aether.cancelWarpScan());
+  }
+
   document.getElementById('v2ray-test-all').addEventListener('click', async () => {
     document.querySelectorAll('#v2ray-config-list .test-result').forEach((elm) => {
       elm.className = 'test-result testing';
@@ -2122,9 +2215,9 @@ The app does not touch your files, camera, microphone or other programs.
 Source code
 GozarVpn is open source (AGPL) at github.com/falconf258/gozarVPN, so anyone can check all of this.`;
 
-function infoModal(title, body, extraButtons = []) {
+function infoModal(title, body, extraButtons = [], closeText = 'بستن') {
   const overlay = el('div', { class: 'modal-overlay' });
-  const close = el('button', { class: 'btn primary' }, 'بستن');
+  const close = el('button', { class: 'btn primary' }, closeText);
   overlay.appendChild(el('div', { class: 'modal-box', role: 'dialog' }, [el('h3', {}, title), body, el('div', { class: 'modal-actions' }, [close, ...extraButtons])]));
   const done = () => { overlay.remove(); document.removeEventListener('keydown', onKey, true); };
   const onKey = (e) => { if (e.key === 'Escape') done(); };
@@ -2146,6 +2239,25 @@ function showPrivacy() {
     toggle.textContent = english ? 'فارسی' : 'English';
   });
   infoModal('حریم خصوصی · Privacy', text, [toggle]);
+}
+
+/** "What's new" after an update ({ version, fa: [], en: [] } from the main process). */
+function showWhatsNew(wn) {
+  let english = false;
+  const list = el('ul', { class: 'info-text', style: 'margin:0;padding-inline-start:20px;line-height:1.9' });
+  const paint = () => {
+    list.textContent = '';
+    for (const item of english ? wn.en : wn.fa) list.appendChild(el('li', {}, item));
+    list.dir = english ? 'ltr' : 'rtl';
+  };
+  paint();
+  const extra = [];
+  if (wn.en.length) {
+    const toggle = el('button', { class: 'btn ghost' }, 'English');
+    toggle.addEventListener('click', () => { english = !english; toggle.textContent = english ? 'فارسی' : 'English'; paint(); });
+    extra.push(toggle);
+  }
+  infoModal(`تازه‌های نسخه‌ی ${wn.version} · What's new`, list, extra, 'متوجه شدم');
 }
 
 function showDonate() {
@@ -2384,6 +2496,11 @@ async function init() {  state.schema = await window.aether.getEnvSchema();
   paintQuickActions(initialState);
   const existingLogs = await window.aether.getCoreLogs();
   existingLogs.forEach(appendLogLine);
+  // after the window is ready; waits while another dialog is open
+  window.aether.getWhatsNew().then((wn) => {
+    const tryShow = () => (document.querySelector('.modal-overlay') ? setTimeout(tryShow, 2000) : showWhatsNew(wn));
+    if (wn) tryShow();
+  }).catch(() => {});
 }
 
 init();

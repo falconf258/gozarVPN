@@ -121,6 +121,8 @@ data class Settings(
     val updateBeta: Boolean = false,
     /** "Don't show again" was chosen for this version; a newer one is offered again. */
     val updateSkip: String = "",
+    /** The app version whose "what's new" was shown (or that was freshly installed). */
+    val lastSeenVersion: String = "",
     /** Last time GitHub was asked (millis), and the newest version found then if it was newer than the app. */
     val updateLastCheck: Long = 0,
     val updateLatest: String = "",
@@ -139,4 +141,13 @@ data class AppState(
     /** Anti-DPI profile per config id: picked by hand (always wins) / last one that worked. */
     val dpiManual: Map<String, String> = emptyMap(),
     val dpiLearned: Map<String, String> = emptyMap(),
+    /** The last WARP scan that found something, kept so another address can be picked without scanning. */
+    val warpScan: WarpScanSaved? = null,
 )
+
+/** Best endpoints of a WARP scan and its AmneziaWG template (which holds the WARP private key, like the WARP config itself). */
+@Serializable
+data class WarpScanSaved(val time: Long, val conf: String, val hits: List<WarpScan.Hit>) {
+    /** Addresses can stop working over time: older than a day is shown as "old", still usable. */
+    fun isOld(now: Long) = now - time > 24 * 3600_000L
+}

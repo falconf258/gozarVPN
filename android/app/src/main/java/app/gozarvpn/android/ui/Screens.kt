@@ -408,7 +408,7 @@ fun V2rayScreen(vm: AppViewModel, app: AppState, busy: Boolean) {
                 Hint("اتصال TCP/TLS (و WebSocket) هر سرور را امتحان می‌کند. کانفیگ‌های WireGuard تست نمی‌شوند. نتیجه ذخیره می‌شود و با تست بعدی عوض می‌شود.")
                 val r = run
                 if (r != null) {
-                    LinearProgressIndicator(progress = { if (r.total == 0) 0f else r.done / r.total.toFloat() }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { fraction(r.done, r.total) }, modifier = Modifier.fillMaxWidth())
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${r.done} از ${r.total}", color = Muted, fontSize = 13.sp)
                         Spacer(Modifier.weight(1f))
@@ -492,6 +492,47 @@ fun V2rayScreen(vm: AppViewModel, app: AppState, busy: Boolean) {
                 H("WARP رایگان Cloudflare")
                 Hint("یک اکانت WARP رایگان می‌سازد و به‌صورت کانفیگ WireGuard به لیست اضافه می‌کند.")
                 Button({ vm.addWarp() }, enabled = !busy) { Text(if (busy) "در حال ساخت…" else "ساخت و افزودن WARP") }
+            }
+        }
+        item {
+            val ws by vm.warpScan.collectAsState()
+            // with the screen off Android may close the app for the scanner's CPU use
+            val view = androidx.compose.ui.platform.LocalView.current
+            DisposableEffect(ws.running) { view.keepScreenOn = ws.running; onDispose { view.keepScreenOn = false } }
+            GCard {
+                H("پیدا کردن بهترین آدرس WARP")
+                Hint("آدرس‌های WARP را روی اینترنت شما امتحان می‌کند (با کلید WARP خود برنامه) و از بهترین آدرس، پروفایل AmneziaWG می‌سازد. اسکن چند دقیقه طول می‌کشد، باید VPN خاموش باشد و تا پایان اسکن برنامه را باز نگه دارید.")
+                val saved = app.warpScan
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button({ vm.startWarpScan() }, enabled = !ws.running && !busy) {
+                        Text(if (ws.running) "در حال اسکن…" else if (saved != null) "اسکن دوباره" else "شروع اسکن")
+                    }
+                    if (ws.running) OutlinedButton({ vm.cancelWarpScan() }) { Text("لغو") }
+                    else if (saved != null && saved.hits.size > 1) OutlinedButton({ vm.useNextWarp() }) { Text("آدرس بعدی") }
+                }
+                if (ws.running && ws.total > 0) {
+                    // a value, not a read of ws: the lambda runs again after the scan ends (total 0 → NaN crashed the app)
+                    val frac = fraction(ws.done, ws.total)
+                    LinearProgressIndicator(progress = { frac }, modifier = Modifier.fillMaxWidth())
+                }
+                ws.status?.let { Hint(it) }
+                if (saved != null && !ws.running) {
+                    val old = saved.isOld(System.currentTimeMillis())
+                    Text("آخرین اسکن: ${ago(saved.time)}" + if (old) " · قدیمی (شاید بعضی آدرس‌ها دیگر کار نکنند)" else "",
+                        color = if (old) Warn else Muted, fontSize = 12.5.sp)
+                }
+                val inUse = vm.repo.awgEndpoint(app.configs.firstOrNull { it.id == app.activeId })
+                if (!ws.running) for (h in saved?.hits.orEmpty()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(ltr(h.endpoint), fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                            Hint(listOfNotNull(h.node, h.city).joinToString(" · ") +
+                                " · پینگ ${h.tunPingMs?.let { "${it.toInt()}ms" } ?: "—"} · افت ${h.lossPct?.let { "${it.toInt()}%" } ?: "—"}")
+                        }
+                        if (h.endpoint == inUse) Text("در حال استفاده", color = Good, fontSize = 12.5.sp)
+                        else TextButton({ vm.useWarpEndpoint(h) }) { Text("استفاده") }
+                    }
+                }
             }
         }
         if (favorites.isNotEmpty()) {

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://raw.githubusercontent.com/vernette/warpscout/master/schema/warpscout-v1.schema.json",
+  "version": 1,
+  "proto": "wg",
+  "total": 70,
+  "working_count": 2,
+  "best": "8.6.112.83:500",
+  "picks": [
+    {
+      "endpoint": "8.6.112.83:500",
+      "ip": "8.6.112.83",
+      "port": 500,
+      "seen_as": "IR",
+      "node": "FRA",
+      "node_city": "Frankfurt-am-Main",
+      "node_country": "DE",
+      "ping_ms": 658.635,
+      "tun_ping_ms": null,
+      "loss_pct": null,
+      "speed_mbps": null,
+      "measured": false,
+      "torn": false
+    }
+  ],
+  "working": [
+    {
+      "endpoint": "8.6.112.83:500",
+      "ip": "8.6.112.83",
+      "port": 500,
+      "seen_as": "IR",
+      "node": "FRA",
+      "node_city": "Frankfurt-am-Main",
+      "node_country": "DE",
+      "ping_ms": 658.635,
+      "tun_ping_ms": null,
+      "loss_pct": null,
+      "speed_mbps": null,
+      "measured": false,
+      "torn": false
+    },
+    {
+      "endpoint": "8.6.112.0:500",
+      "ip": "8.6.112.0",
+      "port": 500,
+      "seen_as": "IR",
+      "node": "FRA",
+      "node_city": "Frankfurt-am-Main",
+      "node_country": "DE",
+      "ping_ms": 672.215,
+      "tun_ping_ms": null,
+      "loss_pct": null,
+      "speed_mbps": null,
+      "measured": false,
+      "torn": false
+    }
+  ],
+  "torn": []
+}

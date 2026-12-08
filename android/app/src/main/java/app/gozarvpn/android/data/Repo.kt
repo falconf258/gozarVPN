@@ -100,6 +100,38 @@ class Repo private constructor(context: Context) {
 
     fun setActive(id: String) = update { it.copy(activeId = id) }
 
+    fun saveWarpScan(s: WarpScanSaved) = update { it.copy(warpScan = s) }
+
+    /** Selects the AmneziaWG config for [endpoint] in [groupName] if there is one, else adds [p] there and selects it. */
+    fun selectOrAddAwg(p: LinkParser.Parsed, endpoint: String, groupName: String): ConfigEntry {
+        val s = _state.value
+        val gids = s.groups.filter { it.name == groupName && it.sourceUrl == null }.map { it.id }.toSet()
+        val same = s.configs.firstOrNull { it.kind == "awg" && it.groupId in gids && awgEndpoint(it) == endpoint }
+        if (same != null) { setActive(same.id); return same }
+        return addAndSelect(p, groupName)
+    }
+
+    /** "ip:port" of an AmneziaWG config, or null. */
+    fun awgEndpoint(c: ConfigEntry?): String? = c?.takeIf { it.kind == "awg" }?.let { AwgConf.endpoint(awgText(it)) }
+
+    private fun awgText(c: ConfigEntry) = runCatching {
+        (kotlinx.serialization.json.Json.parseToJsonElement(c.json) as kotlinx.serialization.json.JsonObject)["conf"]
+            .let { (it as kotlinx.serialization.json.JsonPrimitive).content }
+    }.getOrDefault("")
+
+    /** Adds [p] to the local group named [groupName] (made if missing) and selects it. */
+    fun addAndSelect(p: LinkParser.Parsed, groupName: String): ConfigEntry {
+        lateinit var entry: ConfigEntry
+        update { s ->
+            val old = s.groups.firstOrNull { it.name == groupName && it.sourceUrl == null }
+            val group = old ?: Group(id = UUID.randomUUID().toString(), name = groupName, sourceUrl = null)
+            entry = ConfigEntry(id = UUID.randomUUID().toString(), name = p.remark, protocol = p.protocol,
+                groupId = group.id, kind = p.kind, json = p.json)
+            s.copy(groups = if (old == null) listOf(group) + s.groups else s.groups, configs = s.configs + entry, activeId = entry.id)
+        }
+        return entry
+    }
+
     fun deleteConfig(id: String) = update { s ->
         s.copy(
             configs = s.configs.filterNot { it.id == id },

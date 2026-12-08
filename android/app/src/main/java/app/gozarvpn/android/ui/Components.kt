@@ -143,3 +143,20 @@ fun InfoRow(label: String, value: String) {
         Text(value, fontSize = 13.sp)
     }
 }
+
+/** done/total for a progress bar: 0 when total is 0 or the value is not a number (a NaN progress crashes Compose). */
+fun fraction(done: Number, total: Number): Float {
+    val f = done.toFloat() / total.toFloat()
+    return if (total.toFloat() > 0f && f.isFinite()) f.coerceIn(0f, 1f) else 0f
+}
+
+/** How long ago [time] was, in short Persian ("5 دقیقه پیش"; Latin digits like the rest of the app). */
+fun ago(time: Long, now: Long = System.currentTimeMillis()): String {
+    val m = ((now - time) / 60_000).coerceAtLeast(0)
+    return when {
+        m < 1 -> "همین الان"
+        m < 60 -> "$m دقیقه پیش"
+        m < 1440 -> "${m / 60} ساعت پیش"
+        else -> "${m / 1440} روز پیش"
+    }
+}

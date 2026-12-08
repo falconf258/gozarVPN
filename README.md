@@ -33,6 +33,7 @@
 
 ## امکانات
 
+- **پیدا کردن بهترین آدرس WARP** (ویندوز و اندروید): آدرس‌های WARP کلودفلر را با AmneziaWG روی اینترنت خود شما امتحان می‌کند و بهترینشان را با یک دکمه به پروفایل AmneziaWG آماده‌ی اتصال تبدیل می‌کند. ده آدرس بهتر ذخیره می‌ماند و اگر یکی از کار افتاد، «آدرس بعدی» بدون اسکن دوباره سراغ بعدی می‌رود (توضیح بیشتر در پرسش‌های رایج)
 - **ایران مستقیم**: سایت‌ها و آی‌پی‌های ایرانی بدون VPN باز می‌شوند و بقیه از VPN. لیست «همیشه مستقیم» و «همیشه از VPN» خودتان را هم می‌توانید بنویسید.
 - تست پینگ واقعی و نمایش زنده‌ی سرعت دانلود و آپلود، پینگ و آی‌پی خروجی
 - **آمار مصرف داده**: ساعتی، روزانه، هفتگی، ماهانه یا هر بازه‌ی دلخواه، با نمودار و تفکیک هر موتور
@@ -43,7 +44,9 @@
 - اندروید: تونل‌سازی انتخابی (فقط برنامه‌هایی که می‌خواهید از VPN بروند یا بیرون از آن بمانند)
 - اندروید: توقف خودکار VPN وقتی برنامه‌هایی مثل اپ‌های بانکی باز می‌شوند، و توقف موقت ۵ یا ۱۵ دقیقه‌ای
 - ویندوز: حالت پراکسی سیستم یا حالت TUN (همه‌ی برنامه‌ها، حتی آن‌هایی که تنظیم پراکسی ندارند)
+- ویندوز: گزینه‌ی «همیشه با دسترسی مدیر اجرا شود»، تا ویندوز هر بار اجازه نپرسد. فقط در نسخه‌ی نصبی (برای نسخه‌ی پرتابل نیست)
 - به‌روزرسانی از داخل خود برنامه، از بخش Releases همین صفحه و با بررسی هش فایل. وقتی برنامه را باز می‌کنید، اگر نسخه‌ی جدیدی آمده باشد خبر می‌دهد (پنجره، نقطه روی «بیشتر» و یک اعلان)
+- بعد از هر به‌روزرسانی، یک بار پنجره‌ای کوتاه تازه‌های همان نسخه را نشان می‌دهد (در نصب تازه نمی‌آید)
 
 ## دانلود
 
@@ -69,7 +72,7 @@
 
 - برنامه هیچ اطلاعاتی از شما جمع نمی‌کند و جایی نمی‌فرستد. حساب کاربری، تبلیغ و ابزار ردیابی ندارد.
 - کانفیگ‌ها، تنظیمات و آمار مصرف داده فقط روی دستگاه خودتان می‌ماند.
-- خود برنامه فقط به این‌ها وصل می‌شود: سرورهایی که خودتان انتخاب کرده‌اید، GitHub برای پرسیدن شماره‌ی آخرین نسخه، و در ویندوز، صفحه‌ی رسمی انتشار موتورها برای دانلودشان.
+- خود برنامه فقط به این‌ها وصل می‌شود: سرورهایی که خودتان انتخاب کرده‌اید، GitHub برای پرسیدن شماره‌ی آخرین نسخه، در ویندوز صفحه‌ی رسمی انتشار موتورها برای دانلودشان، و وقتی خودتان اسکن WARP را می‌زنید، سرویس WARP کلودفلر. نتیجه‌ی اسکن فقط روی دستگاه خودتان می‌ماند.
 - کد کامل برنامه همین‌جاست و هر کسی می‌تواند بررسی‌اش کند.
 
 ## حمایت
@@ -99,8 +102,11 @@
 **کانفیگ «بدون سرور» (Serverless) چیست و کجا جواب می‌دهد؟**
 سروری در کار نیست و آی‌پی شما عوض نمی‌شود. اتصال مستقیم است، ولی اولین پیام TLS (که اسم سایت در آن است) تکه‌تکه فرستاده می‌شود و DNS از راه امن (DoH) گرفته می‌شود. برای سایت‌هایی جواب می‌دهد که فقط اسمشان فیلتر شده، مثل ویکی‌پدیا، ردیت و گیت‌هاب. سایت‌هایی که آی‌پی‌شان بسته شده (مثل X، اینستاگرام و تلگرام) با آن باز نمی‌شوند. صفحه‌ی یوتیوب باز می‌شود، ولی روی بیشتر اینترنت‌های ایران سرورهای ویدیوی آن (googlevideo) بسته‌اند و ویدیو پخش نمی‌شود. فایل‌های Serverless به شکل Hiddify / sing-box وارد می‌شوند. ترفندهای مخصوص Hiddify (merge، oob، mirage و نویز UDP) در هسته‌ی sing-box نیستند و نادیده گرفته می‌شوند. در ویندوز تست شده است؛ نسخه‌ی اندروید هم آن را دارد ولی هنوز روی گوشی تست نشده است.
 
+**«پیدا کردن بهترین آدرس WARP» چه می‌کند؟**
+بسته به اینترنت شما، بعضی آدرس‌ها و پورت‌های WARP باز هستند و بعضی نه. این دکمه آدرس‌های WARP کلودفلر را با پروتکل AmneziaWG و با کلیدهای WARP خود برنامه امتحان می‌کند (حدود یک دقیقه)، آن‌هایی را که واقعاً جواب می‌دهند به ترتیب افت بسته و پینگ نشان می‌دهد و با «استفاده» یک پروفایل AmneziaWG در گروه Cloudflare WARP می‌سازد. نتیجه فقط درباره‌ی همان شبکه و همان لحظه است: روی اینترنت دیگری (مثلاً از وای‌فای به اینترنت همراه) یا چند ساعت بعد ممکن است فرق کند، و هیچ آدرسی تضمینی نیست. اسکن را با VPN خاموش بزنید (اندروید تا VPN روشن است اسکن را شروع نمی‌کند؛ در ویندوز اگر در حالت TUN وصل هستید، اول قطع کنید). ده آدرس بهتر با زمان اسکن ذخیره می‌ماند؛ بعد از ۲۴ ساعت «قدیمی» نوشته می‌شود و بهتر است دوباره اسکن کنید. در اندروید، اسکنر فقط در نسخه‌های arm64-v8a و universal هست.
+
 **حالت TUN در ویندوز چه فرقی دارد؟**
-در حالت پراکسی سیستم فقط برنامه‌هایی که از تنظیم پراکسی ویندوز پیروی می‌کنند (مثل مرورگرها) از VPN می‌روند. در حالت TUN همه‌ی برنامه‌ها، مثل بازی‌ها و تلگرام دسکتاپ، از VPN می‌روند. حالت TUN دسترسی Administrator لازم دارد.
+در حالت پراکسی سیستم فقط برنامه‌هایی که از تنظیم پراکسی ویندوز پیروی می‌کنند (مثل مرورگرها) از VPN می‌روند. در حالت TUN همه‌ی برنامه‌ها، مثل بازی‌ها و تلگرام دسکتاپ، از VPN می‌روند. حالت TUN دسترسی Administrator لازم دارد. اگر نمی‌خواهید هر بار ویندوز اجازه بپرسد، در تنظیمات تیک «همیشه با دسترسی مدیر اجرا شود» را بزنید؛ یک بار اجازه می‌خواهد و یک کار زمان‌بندی‌شده‌ی ویندوز می‌سازد که با برداشتن تیک پاک می‌شود. این گزینه فقط در نسخه‌ی نصبی است.
 
 **ویندوز هشدار SmartScreen می‌دهد.**
 فایل‌ها امضای تجاری ندارند و ویندوز برای برنامه‌های کم‌شناخته این هشدار را نشان می‌دهد. اگر می‌خواهید مطمئن شوید فایل دست‌کاری نشده، هش آن را با `SHA256SUMS.txt` همان نسخه مقایسه کنید.
@@ -134,7 +140,7 @@ A free, open-source censorship-circumvention client for **Windows** and **Androi
 - **Aether** (Cloudflare WARP / MASQUE)
 - **V2ray / Xray** links and subscriptions (VLESS, VMess, Trojan, Shadowsocks, WireGuard) via sing-box, and sing-box's own JSON outbounds
 - **Serverless** profiles (Hiddify / sing-box JSON or JSONC): no server; a direct connection whose TLS ClientHello is split into several records, with names resolved over DoH. It helps with sites blocked by name (SNI), not with sites whose IPs are blocked; the YouTube page opens, but its video servers are blocked on most Iranian lines, so videos do not play. Hiddify-only tricks (merge, OOB, mirage, UDP noise) are ignored. Tested on Windows; included on Android but not yet tested on a phone.
-- **AmneziaWG** `.conf` files (via wireproxy-awg)
+- **AmneziaWG** `.conf` files (via wireproxy-awg), and a **"Find the best WARP address"** scan (Windows and Android): it tries Cloudflare WARP endpoints over AmneziaWG with the app's own WARP keys on your connection, lists the ones that really answer by loss and ping, and turns the one you pick into a ready AmneziaWG profile. The 10 best are kept, and "Next address" moves to another without scanning again. Results only describe your network at that moment (another network, or a few hours later, can differ) and no address is guaranteed. Scan with the VPN off. On Android the scanner is in the arm64-v8a and universal APKs only.
 - **Clash / mihomo** profiles
 - **Tor** (bridges, your own bridges, or Tor over WARP)
 - **Psiphon** (via Aether or on its own)
@@ -146,12 +152,15 @@ weekly, monthly or any date range), sorting by ping with a "fastest" list across
 failover, **Iran-direct routing** (Iranian sites and IPs skip the tunnel), per-app split tunnelling
 and auto-pause for apps that refuse to run with a VPN, such as banking apps (Android), a
 **kill switch** (blackhole TUN on Android, Windows Firewall rules on Windows), system proxy or TUN
-mode (Windows), and in-app updates from this repository's Releases (checked against
+mode (Windows), an "Always run as administrator" option so Windows stops asking every time
+(Windows, installed version only), and in-app updates from this repository's Releases (checked against
 `SHA256SUMS.txt`), announced when you open the app (a dialog, a dot on More and a notification).
+After an update the app shows a short "What's new" window once (not on a fresh install).
 
 **Privacy:** no accounts, no ads, no analytics. Configs, settings and usage history stay on your
 device. The app itself only connects to the servers you choose, to GitHub for the latest version
-number, and (Windows) to the engines' official release pages to download them.
+number, (Windows) to the engines' official release pages to download them, and, when you start a
+WARP scan, to Cloudflare's WARP service. Scan results stay on your device.
 
 | Folder | What |
 |---|---|
@@ -190,7 +199,7 @@ and the log, with your server addresses removed. Contact: Telegram
 
 GozarVpn is made and maintained by Ali (hermoso) and released under the **GNU AGPL-3.0**
 ([LICENSE](LICENSE)), because it bundles Aether (AGPL-3.0). The engines are separate open-source
-programs with their own licenses (GPL-2.0, GPL-3.0, AGPL-3.0, BSD-3-Clause, ISC…); the license texts
+programs with their own licenses (GPL-2.0, GPL-3.0, AGPL-3.0, BSD-3-Clause, ISC, MIT…); the license texts
 ship inside the apps (`android/app/src/main/assets/licenses/`, `desktop/resources/*/LICENSE.txt`).
 
 **Corresponding source:** [BINARIES.md](BINARIES.md) names, for every bundled binary, the exact

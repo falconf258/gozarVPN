@@ -1,6 +1,7 @@
 {
-  "1.22.4": {
+  "1.22.5": {
     "fa": [
+      "ساختن اکانت رایگان WARP حالا روی اینترنت ایران هم کار می‌کند، بدون نیاز به وصل بودن به VPN یا موتور دیگر.",
       "دکمه‌ی تازه‌ی «پیدا کردن بهترین آدرس WARP»: آدرس‌های WARP را روی اینترنت شما امتحان می‌کند و با یک کلیک، بهترینشان را به‌صورت پروفایل AmneziaWG آماده‌ی اتصال می‌کند. نتیجه‌ی اسکن ذخیره می‌ماند و اگر آدرسی از کار افتاد، با دکمه‌ی «آدرس بعدی» بدون اسکن دوباره سراغ آدرس بعدی بروید.",
       "پروفایل‌های AmneziaWG (مثل WARP) حالا در حالت TUN هم درست کار می‌کنند؛ قبلاً آپلود داشت ولی چیزی دانلود نمی‌شد.",
       "گزینه‌ی «همیشه با دسترسی مدیر اجرا شود» تا ویندوز هر بار اجازه نپرسد (فقط نسخه‌ی نصبی).",
@@ -9,6 +10,7 @@
       "Tor خودش جدیدترین نسخه را پیدا می‌کند، و بعد از به‌روزرسانی ساب، نتیجه کنار همان ساب نشان داده می‌شود."
     ],
     "en": [
+      "Creating the free WARP account now works on Iranian internet too, without being connected to a VPN or another engine.",
       "New \"Find the best WARP address\" button: tests WARP addresses on your connection and turns the best one into a ready AmneziaWG profile with one click. The results are kept, and \"Next address\" switches to another one without scanning again.",
       "AmneziaWG profiles (such as WARP) now work in TUN mode; before, data went up but nothing came back.",
       "\"Always run as administrator\" option, so Windows stops asking every time (installed version only).",

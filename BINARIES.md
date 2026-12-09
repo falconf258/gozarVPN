@@ -54,13 +54,13 @@ Licenses of every bundled engine are in `android/app/src/main/assets/licenses/` 
 
 ## AmneziaWG engine
 
-wireproxy-awg (ISC), [artem-russkikh/wireproxy-awg](https://github.com/artem-russkikh/wireproxy-awg) commit `84f4795ea76f9c3168a61e478d0fe0e5c3238308`, built with Go 1.26.3, `CGO_ENABLED=0` (`android/tools/build-awg.cmd`).
+wireproxy-awg (ISC), [artem-russkikh/wireproxy-awg](https://github.com/artem-russkikh/wireproxy-awg) commit `84f4795ea76f9c3168a61e478d0fe0e5c3238308`, built with Go 1.26.3 (`android/tools/build-awg.cmd`; Android: GOOS=android, armv7 with NDK cgo, plus `android/tools/wireproxy-awg-no-landlock.patch`, which skips the landlock sandbox on Android because some phones kill the process on that syscall).
 
 | File | SHA-256 |
 |---|---|
 | `desktop/resources/awg/awg-proxy.exe` (windows/amd64) | `1F14B74142FD30FFDBC523D9B79A3C359854C38A8D1899B27B4456EF449CFC94` |
-| `android/.../jniLibs/arm64-v8a/libawg.so` | `39E519DA2A1639A6FC79E44CC31F305715F78C0D8EEB7D1FE176B6225644D8FA` |
-| `android/.../jniLibs/armeabi-v7a/libawg.so` | `A4D7C824FA79E1B1765B28A9F5C185877DE4D9CB81592C8382DE01092EF3FB3B` |
+| `android/.../jniLibs/arm64-v8a/libawg.so` | `364A0B67E69F0410B108AC8C72AD84B83F2B952C6E4C2DA5214B344F6E2F0CB2` |
+| `android/.../jniLibs/armeabi-v7a/libawg.so` | `EDECB353CB7DE44AC17F6FE5EAE2E74D3F5FF1EE5F1FB1CE05663C8A84847328` |
 
 ## OpenVPN engine
 

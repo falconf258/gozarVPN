@@ -1,0 +1,33 @@
+diff --git a/cmd/wireproxy/main.go b/cmd/wireproxy/main.go
+index 9b6dc9a..0413c73 100644
+--- a/cmd/wireproxy/main.go
++++ b/cmd/wireproxy/main.go
+@@ -10,6 +10,7 @@ import (
+ 	"os"
+ 	"os/exec"
+ 	"os/signal"
++	"runtime"
+ 	"strconv"
+ 	"syscall"
+ 
+@@ -68,6 +69,10 @@ func configFilePath() (string, bool) {
+ }
+ 
+ func lock(stage string) {
++	// Android's seccomp filter kills the process (SIGSYS) on the landlock syscalls on some phones
++	if runtime.GOOS == "android" {
++		return
++	}
+ 	switch stage {
+ 	case "boot":
+ 		exePath := executablePath()
+@@ -131,6 +136,9 @@ func extractPort(addr string) uint16 {
+ }
+ 
+ func lockNetwork(sections []wireproxyawg.RoutineSpawner, infoAddr *string) {
++	if runtime.GOOS == "android" {
++		return
++	}
+ 	var rules []landlock.Rule
+ 	if infoAddr != nil && *infoAddr != "" {
+ 		rules = append(rules, landlock.BindTCP(extractPort(*infoAddr)))

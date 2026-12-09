@@ -6,6 +6,8 @@ if defined GOZAR_ENV call "%GOZAR_ENV%"
 if not defined GOZAR_SRC set "GOZAR_SRC=%~dp0src"
 cd /d %GOZAR_SRC%\wireproxy-awg || exit /b 1
 git rev-parse HEAD
+rem Android's seccomp filter kills the process on the landlock syscalls on some phones (SIGSYS): skip landlock there
+git apply --check "%~dp0wireproxy-awg-no-landlock.patch" 2>nul && git apply "%~dp0wireproxy-awg-no-landlock.patch"
 rem pin the Go toolchain to the version go.mod names (a newer Go broke psiphon's vendored TLS fork)
 set GOTOOLCHAIN=go1.26.3
 set GOPROXY=https://goproxy.cn,https://goproxy.io,direct

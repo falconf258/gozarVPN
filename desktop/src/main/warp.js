@@ -3,6 +3,7 @@
 const https = require('https');
 const crypto = require('crypto');
 const { SocksProxyAgent } = require('socks-proxy-agent');
+const { fragmentedTlsConnect } = require('./fragTls');
 
 /**
  * Free Cloudflare WARP: registers a throw-away device with Cloudflare's
@@ -22,17 +23,25 @@ function generateKeyPair() {
   return { privateKey: priv.toString('base64'), publicKey: pub.toString('base64') };
 }
 
-function request(method, url, body, headers, socksAddr) {
+/**
+ * via: 'frag' = direct with a fragmented TLS ClientHello (gets past SNI filtering),
+ * 'plain' = direct, otherwise a local SOCKS address ("127.0.0.1:port") of a running engine.
+ */
+async function request(method, url, body, headers, via) {
+  const payload = body ? JSON.stringify(body) : null;
+  const u = new URL(url);
+  const pre = via === 'frag' ? await fragmentedTlsConnect(u.hostname, 443) : null;
   return new Promise((resolve, reject) => {
-    const payload = body ? JSON.stringify(body) : null;
     const req = https.request(url, {
       method,
       timeout: 15000,
-      agent: socksAddr ? new SocksProxyAgent(`socks5h://${socksAddr}`, { timeout: 15000 }) : undefined,
+      ...(pre ? { createConnection: () => pre } : {}),
+      agent: pre ? false : (via && via !== 'plain' ? new SocksProxyAgent(`socks5h://${via}`, { timeout: 15000 }) : undefined),
       headers: {
         'User-Agent': 'okhttp/3.12.1',
         'CF-Client-Version': 'a-6.3-1922',
         'Content-Type': 'application/json; charset=UTF-8',
+        Connection: 'close',
         ...(payload ? { 'Content-Length': Buffer.byteLength(payload) } : {}),
         ...headers
       }
@@ -40,21 +49,21 @@ function request(method, url, body, headers, socksAddr) {
       let data = '';
       res.on('data', (c) => { data += c; });
       res.on('end', () => {
-        if (res.statusCode >= 400) return reject(new Error(`Cloudflare API ${res.statusCode}: ${data.slice(0, 200)}`));
+        if (res.statusCode >= 400) { const e = new Error(`Cloudflare API ${res.statusCode}: ${data.slice(0, 200)}`); e.httpStatus = res.statusCode; return reject(e); }
         try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
       });
     });
     req.on('timeout', () => req.destroy(new Error('request timed out')));
-    req.on('error', (err) => reject(new Error(`اتصال به سرور Cloudflare برقرار نشد (${err.code || err.message}). یک اتصال فعال (مثلاً Aether) داشته باشید و دوباره امتحان کنید.`)));
+    req.on('error', (err) => reject(new Error(`${err.code || err.message}`)));
     if (payload) req.write(payload);
     req.end();
   });
 }
 
 /** @returns {Promise<{endpoint: object, remark: string, protocol: string, warning: null}>} */
-async function registerWarp(socksAddr) {
+async function registerWarp(socksAddr, log = () => {}) {
   const keys = generateKeyPair();
-  const reg = await request('POST', API, {
+  const regBody = {
     key: keys.publicKey,
     install_id: '',
     fcm_token: '',
@@ -62,7 +71,24 @@ async function registerWarp(socksAddr) {
     type: 'Android',
     model: 'PC',
     locale: 'en_US'
-  }, {}, socksAddr);
+  };
+  // Direct: fragmented TLS first (Iranian lines drop plain TLS to the sign-up server), then plain.
+  const paths = socksAddr ? [socksAddr] : ['frag', 'plain'];
+  let reg; let via; const errors = [];
+  for (const p of paths) {
+    try { reg = await request('POST', API, regBody, {}, p); via = p; break; } catch (e) {
+      const name = p === 'frag' ? 'TLS fragments' : p === 'plain' ? 'direct' : `engine ${p}`;
+      log(`[warp] registration (${name}) failed: ${e.message}`);
+      errors.push(`${name}: ${e.message}`);
+      if (e.httpStatus) break; // Cloudflare answered: another path gives the same answer
+    }
+  }
+  if (!reg) {
+    throw new Error(socksAddr
+      ? `ثبت WARP از طریق اتصال فعلی هم نشد (${errors.join(' | ')}).`
+      : `اتصال به سرور ثبت WARP کلودفلر برقرار نشد (${errors.join(' | ')}). یک اتصال فعال داشته باشید و دوباره امتحان کنید.`);
+  }
+  log(`[warp] registered via ${via}`);
 
   const cfg = reg.config || {};
   const peer = (cfg.peers || [])[0];
@@ -74,7 +100,7 @@ async function registerWarp(socksAddr) {
   const reserved = cfg.client_id ? [...Buffer.from(cfg.client_id, 'base64')].slice(0, 3) : null;
 
   // Best effort: make sure the registration is switched on.
-  try { await request('PATCH', `${API}/${reg.id}/account`, { warp_enabled: true }, { Authorization: `Bearer ${reg.token}` }, socksAddr); } catch { /* optional */ }
+  try { await request('PATCH', `${API}/${reg.id}/account`, { warp_enabled: true }, { Authorization: `Bearer ${reg.token}` }, via); } catch { /* optional */ }
 
   const wgPeer = {
     address: DEFAULT_ENDPOINT.host,

@@ -1598,7 +1598,7 @@ function registerIpc() {
 
   // Free Cloudflare WARP: register a device, store it as a WireGuard config.
   ipcMain.handle('v2ray:addWarp', async () => {
-    const result = await tryDirectThenTunnel((addr) => registerWarp(addr), anyLiveTunnelSocksAddress());
+    const result = await tryDirectThenTunnel((addr) => registerWarp(addr, (t) => singboxManager.log('info', t)), anyLiveTunnelSocksAddress());
     const group = createGroup({ name: 'Cloudflare WARP', sourceUrl: null });
     const added = storeImportedResults([result], {}, group);
     return { added: added.length, id: added[0].id };
@@ -1608,11 +1608,18 @@ function registerIpc() {
   const warpGroup = () => Object.values(store.get('v2rayGroups') || {}).find((g) => g.name === 'Cloudflare WARP') || createGroup({ name: 'Cloudflare WARP', sourceUrl: null });
   ipcMain.handle('warpScan:start', async () => {
     // through our own TUN the scan would measure the tunnel, not this network
-    if (tunManager.isRunning()) throw new Error('حالت TUN روشن است و اسکن از داخل تونل انجام می‌شود، پس نتیجه‌اش درباره‌ی اینترنت شما نیست. اول اتصال را قطع کنید. / TUN is on: disconnect first, otherwise the scan measures the tunnel, not your network.');
     let warp = Object.values(store.get('v2rayConfigs')).find((c) => c.protocol === 'wireguard' && c.endpoint && /warp/i.test(c.name || ''));
+    if (tunManager.isRunning()) {
+      if (warp) throw new Error('حالت TUN روشن است و اسکن از داخل تونل انجام می‌شود، پس نتیجه‌اش درباره‌ی اینترنت شما نیست. اول اتصال را قطع کنید. / TUN is on: disconnect first, otherwise the scan measures the tunnel, not your network.');
+      // no WARP account yet: the running connection is used to make one (the sign-up server is often blocked)
+      send('warpScan:event', { event: 'status', text: 'register' });
+      const r = await tryDirectThenTunnel((addr) => registerWarp(addr, (t) => singboxManager.log('info', t)), anyLiveTunnelSocksAddress());
+      storeImportedResults([r], {}, warpGroup());
+      throw new Error('اکانت WARP از طریق اتصال فعلی ساخته شد. حالا اتصال را قطع کنید و دوباره «پیدا کردن بهترین آدرس WARP» را بزنید. / A WARP account was made through the current connection. Disconnect now and start the scan again.');
+    }
     if (!warp) {
       send('warpScan:event', { event: 'status', text: 'register' });
-      const r = await tryDirectThenTunnel((addr) => registerWarp(addr), anyLiveTunnelSocksAddress());
+      const r = await tryDirectThenTunnel((addr) => registerWarp(addr, (t) => singboxManager.log('info', t)), anyLiveTunnelSocksAddress());
       warp = storeImportedResults([r], {}, warpGroup())[0];
     }
     const out = await warpScanner.run(warpScan.accountFrom(warp.endpoint), (ev) => send('warpScan:event', ev));

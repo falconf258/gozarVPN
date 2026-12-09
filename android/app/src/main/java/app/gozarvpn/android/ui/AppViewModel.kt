@@ -268,7 +268,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _busy.value = true
             try {
-                val parsed = withContext(Dispatchers.IO) { Warp.register() }
+                val parsed = withContext(Dispatchers.IO) { registerWarp() }
                 repo.addParsed(listOf(parsed), "Cloudflare WARP", null)
                 _message.value = "WARP اضافه شد."
             } catch (t: Throwable) {
@@ -288,12 +288,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val warpScan: StateFlow<WarpScanUi> = _warpScan
     private val scanner = WarpScan()
 
+    private fun warpConfig() = state.value.configs.firstOrNull { it.protocol == "wireguard" && it.kind == "endpoint" && it.name.contains("WARP", true) }
+
+    /** Direct, then through the running engine's local SOCKS port (if any). Blocking. */
+    private fun registerWarp() = Warp.registerAnyPath(
+        GozarVpnService.state.value.socksPort.takeIf { GozarVpnService.state.value.status == VpnStatus.Connected },
+    ) { LogBuffer.add(it) }
+
     /** Scans WARP endpoints with the keys of the app's WARP config (registers one first if there is none). */
     fun startWarpScan() {
         if (_warpScan.value.running) return
-        // through our own VPN the scan would measure the tunnel, not this network
+        // through our own VPN the scan would measure the tunnel, not this network; but with no WARP
+        // account yet, a running connection is used to make one (many lines block the sign-up server)
         if (GozarVpnService.state.value.status.let { it != VpnStatus.Stopped && it != VpnStatus.Error }) {
-            _warpScan.value = WarpScanUi(status = "اول اتصال را قطع کنید؛ وقتی VPN روشن است اسکن از داخل تونل انجام می‌شود و نتیجه‌اش درباره‌ی اینترنت شما نیست.")
+            if (warpConfig() != null) {
+                _warpScan.value = WarpScanUi(status = "اول اتصال را قطع کنید؛ وقتی VPN روشن است اسکن از داخل تونل انجام می‌شود و نتیجه‌اش درباره‌ی اینترنت شما نیست.")
+                return
+            }
+            _warpScan.value = WarpScanUi(running = true, status = "ساختن اکانت WARP از طریق اتصال فعلی…")
+            viewModelScope.launch(Dispatchers.IO) {
+                _warpScan.value = runCatching { repo.addParsed(listOf(registerWarp()), "Cloudflare WARP", null) }.fold(
+                    { WarpScanUi(status = "اکانت WARP ساخته شد. حالا اتصال را قطع کنید و دوباره «پیدا کردن بهترین آدرس WARP» را بزنید.") },
+                    { WarpScanUi(status = "ساختن اکانت WARP از طریق اتصال فعلی هم نشد (${it.message ?: it.javaClass.simpleName}). با موتور یا کانفیگ دیگری وصل شوید و دوباره امتحان کنید.") })
+            }
             return
         }
         val ctx = getApplication<Application>()
@@ -301,11 +318,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _warpScan.value = WarpScanUi(running = true, status = "در حال شروع اسکن…")
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                var warp = state.value.configs.firstOrNull { it.protocol == "wireguard" && it.kind == "endpoint" && it.name.contains("WARP", true) }
+                var warp = warpConfig()
                 if (warp == null) {
-                    _warpScan.value = _warpScan.value.copy(status = "اول یک اکانت WARP ساخته می‌شود…")
-                    repo.addParsed(listOf(Warp.register()), "Cloudflare WARP", null)
-                    warp = state.value.configs.first { it.protocol == "wireguard" && it.kind == "endpoint" && it.name.contains("WARP", true) }
+                    _warpScan.value = _warpScan.value.copy(status = "اول یک اکانت WARP رایگان ساخته می‌شود…")
+                    LogBuffer.add("[warpscan] کانفیگ WARP نیست؛ ثبت یک WARP رایگان در Cloudflare")
+                    val reg = runCatching { registerWarp() }.getOrElse { e ->
+                        error("ساختن اکانت WARP نشد: سرور ثبت WARP کلودفلر روی این اینترنت جواب نداد (${e.message ?: e.javaClass.simpleName}). یک بار با یکی از موتورهای گذر (مثلاً سایفون یا یک کانفیگ V2ray) وصل شوید و همین دکمه را بزنید؛ اکانت از طریق همان اتصال ساخته می‌شود. بعد قطع کنید و اسکن را بزنید.")
+                    }
+                    repo.addParsed(listOf(reg), "Cloudflare WARP", null)
+                    warp = warpConfig() ?: error("کانفیگ WARP ذخیره نشد")
                 }
                 var found = 0
                 val r = scanner.run(ctx, warp.json,
@@ -322,7 +343,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     "${r.working.size} آدرس از ${r.total} روی شبکه‌ی شما کار کرد$torn. ${minOf(10, r.working.size)} آدرس بهتر ذخیره شد؛ روی «استفاده» بزنید تا پروفایل AmneziaWG ساخته شود."
                 else "هیچ‌کدام از ${r.total} آدرس امتحان‌شده روی شبکه‌ی شما کار نکرد$torn. WARP فعلاً روی این شبکه کار نمی‌کند؛ موتور دیگری را امتحان کنید.")
             } catch (t: Throwable) {
-                _warpScan.value = WarpScanUi(status = "خطا: ${t.message}")
+                LogBuffer.add("[warpscan] خطا: ${t.javaClass.simpleName}: ${t.message}")
+                _warpScan.value = WarpScanUi(status = "خطا: ${t.message ?: t.javaClass.simpleName}")
             }
         }
     }

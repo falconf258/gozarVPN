@@ -351,6 +351,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cancelWarpScan() { scanner.cancel() }
 
+    /** Set when a scanned WARP address was put to use: the activity switches to the Home tab. */
+    val openHome = MutableStateFlow(false)
+
     /** Selects [hit] of the saved scan as an AmneziaWG config in the "Cloudflare WARP" group (made once per address). */
     fun useWarpEndpoint(hit: WarpScan.Hit) {
         val tpl = state.value.warpScan?.conf ?: run { _message.value = "اسکن ذخیره‌شده‌ای نیست؛ اول اسکن کنید."; return }
@@ -358,8 +361,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val p = LinkParser.parseConf(WarpScan.confFor(tpl, hit.endpoint), "WARP AmneziaWG · ${hit.node ?: "?"} · ${hit.endpoint}")
             repo.selectOrAddAwg(p, hit.endpoint, "Cloudflare WARP")
         }.onSuccess {
-            val connected = GozarVpnService.state.value.status == VpnStatus.Connected
-            _message.value = "پروفایل «${it.name}» انتخاب شد. " + if (connected) "برای استفاده، اتصال را قطع و دوباره وصل کنید." else "حالا وصل شوید."
+            val status = GozarVpnService.state.value.status
+            val connected = status == VpnStatus.Connected
+            // AmneziaWG profiles run on the V2ray (sing-box) engine; many users stayed on Aether and wondered why nothing changed.
+            // Like the Home engine picker, the engine is not changed under a running connection.
+            val running = connected || status == VpnStatus.Starting
+            val switched = state.value.settings.engine == "singbox" || !running
+            if (switched) repo.updateSettings { st -> st.copy(engine = "singbox") }
+            openHome.value = true
+            _message.value = when {
+                !switched -> "پروفایل امنزیا «${it.name}» انتخاب شد. برای استفاده، اول اتصال را قطع کنید، موتور را روی V2ray بگذارید و دوباره وصل شوید."
+                connected -> "پروفایل امنزیا «${it.name}» انتخاب شد و موتور روی V2ray است. برای استفاده، اتصال را قطع و دوباره وصل کنید."
+                else -> "پروفایل امنزیا «${it.name}» انتخاب شد و موتور روی V2ray رفت. حالا وصل شوید."
+            }
         }.onFailure { _message.value = "خطا: ${it.message}" }
     }
 

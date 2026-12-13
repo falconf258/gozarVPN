@@ -62,6 +62,8 @@
 
 اگر نمی‌دانید کدام فایل اندروید را بگیرید، `arm64-v8a` را نصب کنید. اگر نصب نشد، `universal` را امتحان کنید.
 
+نسخه‌ی اندروید فقط برای گوشی‌ها و تبلت‌های ARM است. شبیه‌سازهای اندروید روی کامپیوتر (مثل BlueStacks، LDPlayer و MEmu) پردازنده‌ی x86 دارند، هر مدل گوشی هم که انتخاب کنید؛ برنامه رویشان باز می‌شود ولی موتورهای اتصال اجرا نمی‌شوند. روی کامپیوتر از نسخه‌ی ویندوز استفاده کنید.
+
 هش SHA-256 همه‌ی فایل‌ها در `SHA256SUMS.txt` هر نسخه هست.
 
 ## به‌روزرسانی
@@ -174,6 +176,10 @@ See [**Releases**](../../releases/latest). Windows: `GozarVpn-Setup-x.y.z.exe` (
 `GozarVpn-Portable-x.y.z.exe`. Android APKs come per CPU: `arm64-v8a` (ARMv8 64-bit, almost every
 phone since ~2017, recommended), `armeabi-v7a` (ARMv7 32-bit, old phones) and `universal` (both,
 largest). Every release has a `SHA256SUMS.txt`.
+
+The Android app is for ARM phones and tablets only. PC Android emulators (BlueStacks, LDPlayer, MEmu…) run on
+an x86 CPU whatever phone model they show: the app opens there, but its connection engines cannot run. On a PC,
+use the Windows version.
 
 ## Building
 

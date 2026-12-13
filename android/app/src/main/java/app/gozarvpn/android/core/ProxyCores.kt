@@ -70,8 +70,8 @@ object ProxyCores {
         put("AETHER_LOG_LEVEL", s.aetherLogLevel)
         put("AETHER_MASQUE_HTTP2", if (s.aetherH2) "1" else "0")
         if (s.aetherFragment) put("AETHER_MASQUE_H2_FRAGMENT", "1")
-        s.aetherFragSize.trim().takeIf { it.isNotEmpty() }?.let { put("AETHER_MASQUE_H2_SIZE", it) }
-        s.aetherFragDelay.trim().takeIf { it.isNotEmpty() }?.let { put("AETHER_MASQUE_H2_DELAY", it) }
+        s.aetherFragSize.trim().takeIf { it.isNotEmpty() }?.let { put("AETHER_MASQUE_H2_FRAGMENT_SIZE", it) }
+        s.aetherFragDelay.trim().takeIf { it.isNotEmpty() }?.let { put("AETHER_MASQUE_H2_FRAGMENT_DELAY", it) }
         if (s.aetherEch) put("AETHER_ECH", "auto")
         if (s.aetherQuickReconnect) put("AETHER_QUICK_RECONNECT", "1")
         s.aetherPeer.trim().takeIf { it.isNotEmpty() }?.let { put("AETHER_PEER", it); put("AETHER_WG_PEER", it) }

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.booleanOrNull
@@ -144,70 +145,173 @@ object AppUpdate {
         return when {
             "HTTP 404" in m -> "نسخه‌ای روی GitHub پیدا نشد: مخزن هنوز خصوصی است یا منتشر نشده."
             "HTTP 403" in m -> "GitHub موقتاً اجازه نداد (محدودیت تعداد درخواست)؛ کمی بعد دوباره امتحان کنید."
+            t is java.net.SocketTimeoutException || t is java.net.UnknownHostException || t is java.net.ConnectException || t is javax.net.ssl.SSLException ->
+                "GitHub جواب نداد (احتمالاً فیلتر یا اینترنت ضعیف). اگر وصل نیستید، به VPN وصل شوید و دوباره امتحان کنید؛ برنامه از همان اتصال استفاده می‌کند."
             else -> m
         }
     }
 
-    /** Direct first; if that fails and an engine's SOCKS port is up (our app is outside the TUN then), through it. */
-    private fun <T> anyPath(socksPort: Int?, fn: (Proxy) -> T): T = try {
-        fn(Proxy.NO_PROXY)
-    } catch (t: Throwable) {
-        if (socksPort == null) throw t
-        fn(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", socksPort)))
+    /** Direct, then through the engine's SOCKS port if one is up (our app is outside the TUN then). */
+    private fun paths(socksPort: Int?) = listOfNotNull(Proxy.NO_PROXY, socksPort?.let { Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", it)) })
+
+    /** Each path in turn, [rounds] times over, with a short pause between tries (a bad link often recovers in seconds). */
+    private fun <T> anyPath(socksPort: Int?, rounds: Int = 2, fn: (Proxy) -> T): T {
+        var first: Throwable? = null
+        repeat(rounds) { round ->
+            for (p in paths(socksPort)) {
+                try { return fn(p) } catch (t: Throwable) { if (first == null) first = t }
+            }
+            if (round < rounds - 1) Thread.sleep(2000)
+        }
+        throw first!!
     }
 
-    private fun open(url: String, proxy: Proxy): HttpURLConnection {
+    private fun open(url: String, proxy: Proxy, from: Long = 0): HttpURLConnection {
         val c = URL(url).openConnection(proxy) as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 30000
         c.setRequestProperty("User-Agent", "gozarvpn-updater")
         c.setRequestProperty("Accept", "application/vnd.github+json")
-        if (c.responseCode != 200) { c.disconnect(); error("HTTP ${c.responseCode}") }
+        if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
+        val code = c.responseCode
+        if (code != 200 && !(from > 0 && (code == 206 || code == 416))) { c.disconnect(); error("HTTP $code") }
         return c
     }
 
     private fun text(url: String, proxy: Proxy) = open(url, proxy).let { c -> try { c.inputStream.bufferedReader().readText() } finally { c.disconnect() } }
 
+    /** On github.com itself, not api.github.com: no per-IP limit (shared Iranian IPs hit the API's 60/hour). */
+    private const val LATEST = "https://github.com/$OWNER/$REPO/releases/latest/download"
+    const val LATEST_SUMS = "$LATEST/SHA256SUMS.txt"
+
+    /** The fallback check: the newest release's SHA256SUMS.txt names every APK with its version. */
+    fun pickFromSums(sums: String, current: String, abis: List<String>): Found? {
+        val wanted = abis.filter { it == "arm64-v8a" || it == "armeabi-v7a" } + "universal"
+        val re = Regex("^[0-9a-fA-F]{64}\\s+\\*?(GozarVpn-(\\d+\\.\\d+\\.\\d+)-([a-z0-9-]+?)-release\\.apk)$")
+        return sums.lines().mapNotNull { re.find(it.trim())?.destructured }
+            .filter { (_, ver, abi) -> abi in wanted && cmp(ver, current) > 0 }
+            .minByOrNull { (_, _, abi) -> wanted.indexOf(abi) }
+            ?.let { (name, ver, _) -> Found(ver, "", "", "", false, name, "$LATEST/$name", 0, LATEST_SUMS) }
+    }
+
     fun check(ctx: Context, socksPort: Int?, beta: Boolean): Found? {
         val current = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "0"
-        val json = anyPath(socksPort) { text(API, it) }
-        return pick(json, current, Build.SUPPORTED_ABIS.toList(), beta)
+        val abis = Build.SUPPORTED_ABIS.toList()
+        return try {
+            pick(anyPath(socksPort) { text(API, it) }, current, abis, beta)
+        } catch (api: Throwable) {
+            try { pickFromSums(anyPath(socksPort) { text(LATEST_SUMS, it) }, current, abis) } catch (_: Throwable) { throw api }
+        }
     }
+
+    private fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { i -> val b = ByteArray(64 * 1024); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** One try: continues [part] from where it stopped (Range), or starts over if the server ignores that. */
+    internal fun fetchInto(url: String, part: File, proxy: Proxy, size: Long, progress: (Float) -> Unit, cancelled: () -> Boolean) {
+        val from = part.length()
+        val c = open(url, proxy, from)
+        try {
+            if (c.responseCode == 416) return // nothing left to fetch; the hash decides
+            val append = c.responseCode == 206
+            val total = (if (append) from else 0) + (c.contentLengthLong.takeIf { it > 0 } ?: (size - (if (append) from else 0)))
+            var done = if (append) from else 0L
+            c.inputStream.use { input ->
+                java.io.FileOutputStream(part, append).use { o ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        if (cancelled()) error(CANCELLED)
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        o.write(buf, 0, n)
+                        done += n
+                        if (total > 0) progress(done.toFloat() / total)
+                    }
+                }
+            }
+            if (total > 0 && done < total) error("اتصال وسط دانلود قطع شد ($done از $total بایت)")
+        } finally { c.disconnect() }
+    }
+
+    const val CANCELLED = "لغو شد"
+    private const val TRIES = 8
 
     /**
      * Downloads [f] into the cache, checks SHA-256 and that it is signed with the same key as the
-     * installed app. [progress] gets 0..1; [cancelled] stops it. Returns the verified file.
+     * installed app. A broken connection is retried ([TRIES] times, direct and through the engine in
+     * turn) and the download continues where it stopped, also on the next "download" press.
+     * [progress] gets 0..1; [note] gets retry messages; [cancelled] stops it. Returns the verified file.
      */
-    fun download(ctx: Context, f: Found, socksPort: Int?, progress: (Float) -> Unit, cancelled: () -> Boolean): File {
+    fun download(ctx: Context, f: Found, socksPort: () -> Int?, progress: (Float) -> Unit, note: (String) -> Unit, cancelled: () -> Boolean): File {
         val sumsUrl = f.sumsUrl ?: error("این نسخه فایل SHA256SUMS.txt ندارد؛ برای امنیت دانلود نمی‌شود. از صفحه‌ی انتشارها دستی بگیرید.")
-        val want = hashFromSums(anyPath(socksPort) { text(sumsUrl, it) }, f.file) ?: error("هش ${f.file} در SHA256SUMS.txt نیست")
-        val dir = File(ctx.cacheDir, "update").apply { deleteRecursively(); mkdirs() }
+        val want = hashFromSums(anyPath(socksPort(), rounds = 3) { text(sumsUrl, it) }, f.file) ?: error("هش ${f.file} در SHA256SUMS.txt نیست")
+        val dir = File(ctx.cacheDir, "update").apply { mkdirs() }
+        // keep only this version's file and its unfinished part
+        dir.listFiles()?.forEach { if (it.name != f.file && it.name != "${f.file}.part") it.deleteRecursively() }
         val out = File(dir, f.file)
-        val md = MessageDigest.getInstance("SHA-256")
-        anyPath(socksPort) { proxy ->
-            md.reset()
-            val c = open(f.url, proxy)
+        val part = File(dir, "${f.file}.part")
+        if (out.exists() && sha256(out) == want && sameSigner(ctx, out)) return out
+        out.delete()
+        var last: Throwable? = null
+        for (attempt in 0 until TRIES) {
+            if (cancelled()) error(CANCELLED)
+            val ways = paths(socksPort())
             try {
-                val total = c.contentLengthLong.takeIf { it > 0 } ?: f.size
-                var done = 0L
-                c.inputStream.use { input ->
-                    out.outputStream().use { o ->
-                        val buf = ByteArray(64 * 1024)
-                        while (true) {
-                            if (cancelled()) error("لغو شد")
-                            val n = input.read(buf)
-                            if (n < 0) break
-                            o.write(buf, 0, n); md.update(buf, 0, n)
-                            done += n
-                            if (total > 0) progress(done.toFloat() / total)
-                        }
-                    }
+                fetchInto(f.url, part, ways[attempt % ways.size], f.size, progress, cancelled)
+                last = null; break
+            } catch (t: Throwable) {
+                if (cancelled() || t is kotlinx.coroutines.CancellationException) throw t
+                last = t
+                if (attempt < TRIES - 1) {
+                    note("اتصال قطع شد؛ ادامه‌ی دانلود از همان‌جا (تلاش ${attempt + 2} از $TRIES)…")
+                    Thread.sleep(minOf(3000L * (attempt + 1), 15000L))
                 }
-            } finally { c.disconnect() }
+            }
         }
-        val got = md.digest().joinToString("") { "%02x".format(it) }
-        if (got != want) { out.delete(); error("هش فایل دانلودشده درست نیست؛ فایل حذف شد.") }
+        last?.let { throw IllegalStateException("دانلود بعد از $TRIES تلاش تمام نشد (${it.message}). دوباره «دانلود» را بزنید؛ از همان‌جا ادامه می‌دهد.", it) }
+        if (sha256(part) != want) { part.delete(); error("هش فایل دانلودشده درست نیست؛ فایل حذف شد. دوباره «دانلود» را بزنید.") }
+        part.renameTo(out)
         if (!sameSigner(ctx, out)) { out.delete(); error("این فایل با کلید دیگری امضا شده و روی این نسخه نصب نمی‌شود. اگر نسخه‌ی فعلی را از جای دیگری (نسخه‌ی آزمایشی/دیباگ) نصب کرده‌اید، اول آن را حذف کنید و نسخه‌ی جدید را دستی نصب کنید.") }
         return out
+    }
+
+    /** What the update card shows; kept here so the work outlives the screen (switching tabs no longer stops it). */
+    data class Ui(val status: String? = null, val progress: Float? = null, val apk: File? = null, val busy: Boolean = false)
+    val ui = kotlinx.coroutines.flow.MutableStateFlow(Ui())
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+    @Volatile private var cancel = false
+
+    fun cancelDownload() { cancel = true }
+
+    /** Check (unless [f] is known), then optionally download; one at a time, in the app's own scope. */
+    fun start(ctx: Context, socksPort: () -> Int?, beta: Boolean, known: Found?, thenDownload: Boolean) {
+        if (ui.value.busy) return
+        val app = ctx.applicationContext
+        ui.value = Ui(status = if (known == null) "در حال بررسی…" else null, busy = true)
+        cancel = false
+        scope.launch {
+            var f = known
+            if (f == null) {
+                val r = runCatching { check(app, socksPort(), beta) }
+                r.onSuccess { found.value = it; Repo.get(app).updateSettings { s -> s.copy(updateLatest = it?.version ?: "", updateLastCheck = System.currentTimeMillis()) } }
+                f = r.getOrNull()
+                ui.value = Ui(status = r.fold(
+                    { if (it == null) "شما از آخرین نسخه استفاده می‌کنید." else "نسخه‌ی جدید: ${it.version}${if (it.prerelease) " (آزمایشی)" else ""}${if (it.size > 0) " · ${"%.1f".format(it.size / 1048576.0)} MB" else ""}" },
+                    { "خطا: ${friendly(it)}" },
+                ), busy = thenDownload && f != null)
+            }
+            if (!thenDownload || f == null) { ui.value = ui.value.copy(busy = false); return@launch }
+            ui.value = Ui(status = "در حال دانلود ${f.file}…", progress = 0f, busy = true)
+            val r = runCatching {
+                download(app, f, socksPort, { p -> ui.value = ui.value.copy(progress = p) }, { n -> ui.value = ui.value.copy(status = n) }, { cancel })
+            }
+            ui.value = r.fold(
+                { Ui(status = "دانلود و بررسی هش انجام شد. «نصب» را بزنید.", apk = it) },
+                { Ui(status = if (cancel) "دانلود لغو شد. با «دانلود» از همان‌جا ادامه می‌دهد." else "خطا: ${friendly(it)}") },
+            )
+        }
     }
 
     @Suppress("DEPRECATION")

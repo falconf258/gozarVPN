@@ -64,6 +64,7 @@ class OvpnProcess(private val ctx: Context, private val tag: String) {
         ).joinToString("\n", postfix = "\n"))
         cfgFile = cfg
         sentAuth = false
+        ChildCore.checkCpu()
         val pb = ProcessBuilder(listOf(bin.absolutePath, "--config", cfg.absolutePath) + extraArgs).directory(dir).redirectErrorStream(true)
         pb.environment()["LD_LIBRARY_PATH"] = ctx.applicationInfo.nativeLibraryDir
         val p = pb.start()

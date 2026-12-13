@@ -91,13 +91,14 @@ function httpsGetText(url, socksAddr) {
 // A download that receives nothing for this long is abandoned (instead of hanging forever).
 const STALL_MS = 30000;
 
-function downloadToFile(url, destPath, onProgress, socksAddr) {
+// [from] > 0 continues an unfinished file (HTTP Range); a server that ignores it sends the whole file again.
+function downloadToFile(url, destPath, onProgress, socksAddr, from = 0) {
   return new Promise((resolve, reject) => {
     let settled = false;
     const fail = (err) => { if (!settled) { settled = true; reject(err); } };
     const request = (u) => {
       const req = https.get(u, {
-        headers: { 'User-Agent': 'gozarvpn-updater' },
+        headers: { 'User-Agent': 'gozarvpn-updater', ...(from > 0 ? { Range: `bytes=${from}-` } : {}) },
         timeout: REQUEST_TIMEOUT_MS,
         agent: agentFor(socksAddr)
       }, (res) => {
@@ -105,15 +106,19 @@ function downloadToFile(url, destPath, onProgress, socksAddr) {
           res.resume();
           return request(res.headers.location);
         }
-        if (res.statusCode !== 200) {
+        // 416: nothing left after [from]; the caller's hash check decides
+        if (from > 0 && res.statusCode === 416) { res.resume(); settled = true; resolve(destPath); return; }
+        const append = from > 0 && res.statusCode === 206;
+        if (res.statusCode !== 200 && !append) {
           res.resume();
           fail(new Error(`download returned ${res.statusCode} for ${u}`));
           return;
         }
-        const total = parseInt(res.headers['content-length'] || '0', 10);
-        let received = 0;
+        const base = append ? from : 0;
+        const total = base + parseInt(res.headers['content-length'] || '0', 10);
+        let received = base;
         let ended = false;
-        const file = fs.createWriteStream(destPath);
+        const file = fs.createWriteStream(destPath, { flags: append ? 'a' : 'w' });
         let stall = null;
         const bump = () => {
           clearTimeout(stall);
@@ -127,7 +132,7 @@ function downloadToFile(url, destPath, onProgress, socksAddr) {
           clearTimeout(stall);
           file.end(() => {
             res.destroy();
-            if (total && received < total) return fail(new Error(`دانلود ناقص ماند (${received} از ${total} بایت).`));
+            if (total > base && received < total) return fail(new Error(`دانلود ناقص ماند (${received} از ${total} بایت).`));
             if (!settled) { settled = true; resolve(destPath); }
           });
         };
@@ -137,8 +142,8 @@ function downloadToFile(url, destPath, onProgress, socksAddr) {
           received += chunk.length;
           file.write(chunk);
           bump();
-          if (onProgress && total) onProgress(Math.min(1, received / total));
-          if (total && received >= total) finish();
+          if (onProgress && total > base) onProgress(Math.min(1, received / total));
+          if (total > base && received >= total) finish();
         });
         res.on('end', finish);
         res.on('error', (err) => { clearTimeout(stall); fail(err); });

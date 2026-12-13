@@ -40,6 +40,7 @@ class WarpScan {
         // warpscout skips its GitHub "latest version" call while this cache file is fresh
         File(dir, "warpscout-latest-version-${android.os.Process.myUid()}").writeText("0.19.0\n")
         cancelled = false
+        app.gozarvpn.android.core.ChildCore.checkCpu()
         // fewer tunnels at once than on a PC (10): each one is a userspace network stack
         val pb = ProcessBuilder(bin.absolutePath, "scan", "-a", acct.absolutePath, "-p", "awg", "-P", "-jt", "4",
             "-stream-json", "-no-report", "-conf", confFile.absolutePath).directory(dir)

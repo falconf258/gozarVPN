@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import app.gozarvpn.android.core.ProxyCores
 import app.gozarvpn.android.data.AppUpdate
 import app.gozarvpn.android.ui.*
 import app.gozarvpn.android.vpn.GozarVpnService
@@ -70,6 +71,8 @@ class MainActivity : ComponentActivity() {
 
         val openUpdate by AppUpdate.openUpdate.collectAsStateWithLifecycle()
         LaunchedEffect(openUpdate) { if (openUpdate) { tab = 3; AppUpdate.openUpdate.value = false } }
+        val openHome by vm.openHome.collectAsStateWithLifecycle()
+        LaunchedEffect(openHome) { if (openHome) { tab = 0; vm.openHome.value = false } }
         LaunchedEffect(message) {
             message?.let { snackbar.showSnackbar(it); vm.consumeMessage() }
         }
@@ -99,7 +102,7 @@ class MainActivity : ComponentActivity() {
                 if (s0.autoUpdateCheck && AppUpdate.needsCheck(s0.updateLastCheck, System.currentTimeMillis())) {
                     kotlinx.coroutines.delay(5000)
                     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        runCatching { AppUpdate.check(this@MainActivity, GozarVpnService.state.value.socksPort, s0.updateBeta) }
+                        runCatching { AppUpdate.check(this@MainActivity, GozarVpnService.state.value.socksPort ?: ProxyCores.socksPortFor(s0.engine), s0.updateBeta) }
                     }.onSuccess { f ->
                         promptShown = false // a fresh check may offer it again on this open
                         AppUpdate.found.value = f

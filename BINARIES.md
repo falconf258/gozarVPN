@@ -17,7 +17,7 @@ source, put these exact files in place (check the SHA-256).
 | File | Source | SHA-256 |
 |---|---|---|
 | `libs/libbox.aar` (arm64-v8a + armeabi-v7a) | sing-box v1.14.4 (GPL-3.0), built with gomobile: `android/tools/bind-libbox.cmd` | `D7A01893922828806F4D6E969D9DF6B49438BC821968B8CDAF42EC63395EA345` |
-| `src/main/jniLibs/arm64-v8a/libaether.so` | Aether v2.4.0 (AGPL-3.0), `aether` from the official `aether-android-arm64.tar.gz` | `1C36661A7B06D79F9B5CAEAEFC68A50D33D47BFE437AC082E699498A5B326C13` |
+| `src/main/jniLibs/arm64-v8a/libaether.so` | Aether v2.5.0 (AGPL-3.0), `aether` from the official `aether-android-arm64.tar.gz` (archive SHA-256 `24E5ADA7CAB528DA4C876C6686C3B67F3500A70E4A146139F18A620800C12C5F`) | `116BA398D5FD83FD95732293A233BA5A5C25753620F1678CCBD096501CEF72A1` |
 | `src/main/jniLibs/arm64-v8a/libtor.so` | Tor Expert Bundle 15.0.25, android-aarch64 (Tor Project) | `73A99287BAB545900B9FA41CCBD3ECD1E5B8FBB0D73ADE849AEEC390CBC9B2BB` |
 | `src/main/jniLibs/arm64-v8a/liblyrebird.so` | lyrebird from the same Tor Expert Bundle | `7EABF4EC5A1A1DEA6AB30E444E209A73A89AED5D46E204848352A242D52BDDB6` |
 | `src/main/jniLibs/arm64-v8a/libmihomo.so` | mihomo v1.19.33 (GPL-3.0), android arm64 release | `CFA0BE78846BFEF7272FE5A73089F8CF0E1F15A6FFB601F5CC809F457F712F67` |
@@ -29,8 +29,8 @@ Downloaded by `android/tools/fetch-armv7.js` from the official releases, each ch
 
 | File | Source | SHA-256 |
 |---|---|---|
-| `libaether.so` | `aether` from Aether v2.4.0 `aether-android-armv7.tar.gz` | `91C984E44C0084592C82B3727076CE263248D293F3E7E2F20F01D1A98F2191DC` |
-| `libpsiphon.so` | `pt/psiphon-tunnel-core` from the same Aether archive | `719BF754D197ECB2B320E6251ACE79109DC1972C6675206950BF8CB5A55F03CA` |
+| `libaether.so` | `aether` from Aether v2.5.0 `aether-android-armv7.tar.gz` (archive SHA-256 `15B30531C8357DA2181F693CD4D5CC99F17DB03B1B8C0F1F3493B41E73EA4581`) | `5848B79C6A691F088CD09989031EA5DCE1108AB35F40AC6085D7ECBFE32530A6` |
+| `libpsiphon.so` | `pt/psiphon-tunnel-core` from the Aether v2.4.0 archive (same fork commit `83aa73b9` as the v2.5.0 archive, which only rebuilt it with Go 1.26.11) | `719BF754D197ECB2B320E6251ACE79109DC1972C6675206950BF8CB5A55F03CA` |
 | `libtor.so` | `tor/libTor.so` from Tor Expert Bundle 15.0.25 android-armv7 | `77378E97FE83F9436895BE82D380B466020F05F98638DBCAA356C006AACACAD1` |
 | `liblyrebird.so` | `tor/pluggable_transports/lyrebird` from the same bundle | `532C5545F3E05A5EFB98B1215D2804FDCC703D8608C16FFBBD1CB9C66CA83032` |
 | `libmihomo.so` | mihomo v1.19.33 `mihomo-android-armv7-v1.19.33.gz` | `2FBF5E623A6B7B095768BFAB1E7F48180045B7BD6B67E36DAF8423F81272BEDB` |

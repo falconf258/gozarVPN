@@ -12,6 +12,11 @@ const { httpsGetJson, httpsGetText, downloadToFile, sha256File } = require('./gi
 
 const REPO = { owner: 'falconf258', repo: 'gozarVPN' };
 const RELEASES_PAGE = `https://github.com/${REPO.owner}/${REPO.repo}/releases`;
+// On github.com itself, not api.github.com: no per-IP limit (shared Iranian IPs often hit the API's 60/hour)
+const LATEST = `${RELEASES_PAGE}/latest/download`;
+const LATEST_SUMS = `${LATEST}/SHA256SUMS.txt`;
+const TRIES = 8;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** -1 / 0 / 1 for dotted versions ("1.19.0" vs "1.20.0"). */
 function cmpVersion(a, b) {
@@ -49,6 +54,18 @@ function pickWindows(releases, current, { portable = false, prerelease = false }
   return best;
 }
 
+/** The fallback check: the newest release's SHA256SUMS.txt names the Windows files with their version. */
+function pickWindowsFromSums(sums, current, { portable = false } = {}) {
+  const re = portable ? /^[0-9a-fA-F]{64}\s+\*?(GozarVpn-Portable-(\d+\.\d+\.\d+)\.exe)$/ : /^[0-9a-fA-F]{64}\s+\*?(GozarVpn-Setup-(\d+\.\d+\.\d+)\.exe)$/;
+  for (const line of String(sums).split(/\r?\n/)) {
+    const m = line.trim().match(re);
+    if (m && cmpVersion(m[2], current) > 0) {
+      return { version: m[2], tag: '', name: `GozarVpn ${m[2]}`, notes: '', prerelease: false, url: `${LATEST}/${m[1]}`, file: m[1], size: 0, sumsUrl: LATEST_SUMS, page: RELEASES_PAGE };
+    }
+  }
+  return null;
+}
+
 /** The hash for [file] from a SHA256SUMS.txt text ("<hex>  <name>" lines). */
 function hashFromSums(text, file) {
   for (const line of String(text).split(/\r?\n/)) {
@@ -81,12 +98,16 @@ class SelfUpdater {
 
   _status(payload) { this.o.send('app-update:status', payload); }
 
-  async _viaAnyPath(fn) {
-    try { return await fn(undefined); } catch (direct) {
-      const socks = this.o.socks();
-      if (!socks) throw direct;
-      return fn(socks);
+  /** Direct, then through the tunnel's SOCKS port if one is up; [rounds] times over (a bad link often recovers in seconds). */
+  async _viaAnyPath(fn, rounds = 2) {
+    let first = null;
+    for (let round = 0; round < rounds; round++) {
+      for (const s of [undefined, this.o.socks()].filter((x, i) => i === 0 || x)) {
+        try { return await fn(s); } catch (err) { if (!first) first = err; }
+      }
+      if (round < rounds - 1) await sleep(2000);
     }
+    throw first;
   }
 
   async check({ quiet = false } = {}) {
@@ -95,8 +116,16 @@ class SelfUpdater {
     if (!quiet) this._status({ phase: 'checking' });
     try {
       const api = `${this.o.apiBase || 'https://api.github.com'}/repos/${REPO.owner}/${REPO.repo}/releases?per_page=15`;
-      const releases = await this._viaAnyPath((s) => httpsGetJson(api, s));
-      this.found = pickWindows(releases, this.o.currentVersion, { portable: !!this.portableDir, prerelease: !!this.o.prefs().updateBeta });
+      const portable = !!this.portableDir;
+      try {
+        const releases = await this._viaAnyPath((s) => httpsGetJson(api, s));
+        this.found = pickWindows(releases, this.o.currentVersion, { portable, prerelease: !!this.o.prefs().updateBeta });
+      } catch (apiErr) {
+        // API limited or filtered: the latest release's SHA256SUMS.txt on github.com tells the version too
+        try {
+          this.found = pickWindowsFromSums(await this._viaAnyPath((s) => httpsGetText(this.o.latestSums || LATEST_SUMS, s)), this.o.currentVersion, { portable });
+        } catch { throw apiErr; }
+      }
       if (this.found) this._status({ phase: 'available', info: this.found, quiet, portable: !!this.portableDir });
       else if (!quiet) this._status({ phase: 'up-to-date', info: { version: this.o.currentVersion } });
       return this.found;
@@ -118,19 +147,36 @@ class SelfUpdater {
     const part = `${dest}.part`;
     this._status({ phase: 'downloading', percent: 0 });
     try {
-      const sums = await this._viaAnyPath((s) => httpsGetText(f.sumsUrl, s));
+      const sums = await this._viaAnyPath((s) => httpsGetText(f.sumsUrl, s), 3);
       const want = hashFromSums(sums, f.file);
       if (!want) throw new Error(`هش ${f.file} در SHA256SUMS.txt نیست`);
-      await this._viaAnyPath((s) => downloadToFile(f.url, part, (p) => this._status({ phase: 'downloading', percent: p * 100 }), s));
+      // an unfinished .part of this same file is continued (also after a restart of the app)
+      let last = null;
+      for (let attempt = 0; attempt < TRIES; attempt++) {
+        const ways = [undefined, this.o.socks()].filter((x, i) => i === 0 || x);
+        const from = fs.existsSync(part) ? fs.statSync(part).size : 0;
+        try {
+          await downloadToFile(f.url, part, (p) => this._status({ phase: 'downloading', percent: p * 100 }), ways[attempt % ways.length], from);
+          last = null;
+          break;
+        } catch (err) {
+          last = err;
+          if (attempt < TRIES - 1) {
+            this._status({ phase: 'downloading', note: `اتصال قطع شد؛ ادامه‌ی دانلود از همان‌جا (تلاش ${attempt + 2} از ${TRIES})…` });
+            await sleep(Math.min(3000 * (attempt + 1), 15000));
+          }
+        }
+      }
+      if (last) throw new Error(`دانلود بعد از ${TRIES} تلاش تمام نشد (${friendlyError(last)}). دوباره «دانلود» را بزنید؛ از همان‌جا ادامه می‌دهد.`);
       const got = (await sha256File(part)).toLowerCase();
-      if (got !== want) { fs.rmSync(part, { force: true }); throw new Error('هش فایل دانلودشده درست نیست؛ فایل حذف شد.'); }
+      if (got !== want) { fs.rmSync(part, { force: true }); throw new Error('هش فایل دانلودشده درست نیست؛ فایل حذف شد. دوباره «دانلود» را بزنید.'); }
       fs.rmSync(dest, { force: true });
       fs.renameSync(part, dest);
       this.downloaded = { ...f, path: dest };
       this._status({ phase: 'downloaded', info: this.downloaded, portable: !!this.portableDir });
       return this.downloaded;
     } catch (err) {
-      fs.rmSync(part, { force: true });
+      // the .part stays, so the next "download" continues it
       this._status({ phase: 'error', error: friendlyError(err), page: RELEASES_PAGE });
       throw err;
     }
@@ -151,4 +197,4 @@ class SelfUpdater {
   }
 }
 
-module.exports = { SelfUpdater, pickWindows, hashFromSums, cmpVersion, REPO, RELEASES_PAGE };
+module.exports = { SelfUpdater, pickWindows, pickWindowsFromSums, LATEST_SUMS, hashFromSums, cmpVersion, REPO, RELEASES_PAGE };

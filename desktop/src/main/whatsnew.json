@@ -1,4 +1,14 @@
 {
+  "1.22.7": {
+    "fa": [
+      "به‌روزرسانی از داخل برنامه مطمئن‌تر شد: دانلودِ قطع‌شده از همان‌جا ادامه پیدا می‌کند (حتی بعد از بستن برنامه)، چند بار مستقیم و از راه VPN دوباره تلاش می‌شود، و اگر سرور API گیت‌هاب محدود یا فیلتر باشد، از راه دیگری نسخه‌ی جدید پیدا می‌شود.",
+      "«استفاده» روی یکی از بهترین آدرس‌های WARP حالا پروفایل امنزیا را انتخاب می‌کند، موتور را روی V2ray می‌گذارد و شما را به صفحه‌ی خانه می‌برد؛ دیگر لازم نیست خودتان موتور را از Aether عوض کنید."
+    ],
+    "en": [
+      "Updating from inside the app is more reliable: an interrupted download continues where it stopped (even after closing the app), it retries several times directly and through the VPN, and when the GitHub API is limited or filtered the new version is found another way.",
+      "\"Use\" on one of the best WARP addresses now selects the AmneziaWG profile, switches the engine to V2ray and takes you to Home, so you no longer have to switch away from Aether yourself."
+    ]
+  },
   "1.22.5": {
     "fa": [
       "ساختن اکانت رایگان WARP حالا روی اینترنت ایران هم کار می‌کند، بدون نیاز به وصل بودن به VPN یا موتور دیگر.",

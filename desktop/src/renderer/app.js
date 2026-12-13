@@ -870,8 +870,8 @@ async function wireUpdateTab() {
     if (data.phase === 'up-to-date') statusEl.textContent = 'شما از آخرین نسخه استفاده می‌کنید.';
     if (data.phase === 'downloading') {
       progressWrap.classList.add('active');
-      progressBar.style.width = `${Math.round(data.percent || 0)}%`;
-      statusEl.textContent = 'در حال دانلود به‌روزرسانی…';
+      if (data.percent != null) progressBar.style.width = `${Math.round(data.percent)}%`;
+      statusEl.textContent = data.note || 'در حال دانلود به‌روزرسانی…';
     }
     if (data.phase === 'downloaded') {
       progressWrap.classList.remove('active');
@@ -1640,6 +1640,17 @@ async function wireV2rayTab() {
       statusEl.textContent = `پروفایل «${r.name}» در گروه «Cloudflare WARP» انتخاب شد. اگر وصل هستید، اتصال را قطع و دوباره وصل کنید؛ وگرنه حالا وصل شوید.`;
       await refreshConfigList();
       await renderSaved();
+      // AmneziaWG profiles run on the V2ray (sing-box) engine; many users stayed on Aether and wondered why nothing changed
+      let switched = state.engine === 'singbox';
+      if (!switched) {
+        // engine:set refuses while connected; then the user is told to disconnect first
+        try { await window.aether.setEngine('singbox'); switched = true; } catch { /* connected */ }
+        if (switched) document.querySelector('#engine-switch .engine-option[data-engine="singbox"]').click(); // repaints Home
+      }
+      document.querySelector('.bottom-nav .nav-item[data-tab="dashboard"]').click();
+      uiToast(switched
+        ? `پروفایل امنزیا «${r.name}» انتخاب شد و موتور روی V2ray رفت. اگر وصل هستید، قطع و دوباره وصل کنید؛ وگرنه حالا وصل شوید.`
+        : `پروفایل امنزیا «${r.name}» انتخاب شد. برای استفاده، اول اتصال را قطع کنید، موتور را روی V2ray بگذارید و دوباره وصل شوید.`, { ms: 8000 });
     };
     // the last scan's best addresses, kept across restarts (main process, settings file)
     const renderSaved = async () => {

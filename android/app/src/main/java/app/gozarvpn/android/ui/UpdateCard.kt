@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.gozarvpn.android.data.AppState
+import app.gozarvpn.android.core.ProxyCores
 import app.gozarvpn.android.data.AppUpdate
 import app.gozarvpn.android.vpn.GozarVpnService
 import kotlinx.coroutines.Dispatchers
@@ -36,52 +37,32 @@ import java.io.File
 @Composable
 fun UpdateCard(vm: AppViewModel, app: AppState) {
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val s = app.settings
     val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "-" }
-    var status by remember { mutableStateOf<String?>(null) }
+    // the check and download run in AppUpdate's own scope: leaving this screen does not stop them
+    val ui by AppUpdate.ui.collectAsState()
+    val status = ui.status
+    val progress = ui.progress
+    val apk = ui.apk
     // what the launch check already found shows up here without asking GitHub again
-    val shared by AppUpdate.found.collectAsState()
-    var found by remember { mutableStateOf(shared) }
-    androidx.compose.runtime.LaunchedEffect(shared) { if (shared != null) found = shared }
-    var progress by remember { mutableStateOf<Float?>(null) }
-    var cancel by remember { mutableStateOf(false) }
-    var apk by remember { mutableStateOf<File?>(null) }
-    val socks = { GozarVpnService.state.value.socksPort }
-
-    suspend fun check(): AppUpdate.Found? {
-        status = "در حال بررسی…"; found = null; apk = null
-        val r = runCatching { withContext(Dispatchers.IO) { AppUpdate.check(ctx, socks(), s.updateBeta) } }
-        status = r.fold(
-            { f -> found = f; if (f == null) "شما از آخرین نسخه استفاده می‌کنید." else "نسخه‌ی جدید: ${f.version}${if (f.prerelease) " (آزمایشی)" else ""} · ${"%.1f".format(f.size / 1048576.0)} MB" },
-            { "خطا: ${AppUpdate.friendly(it)}" },
-        )
-        // the badge on More follows every successful check
-        r.onSuccess { f -> AppUpdate.found.value = f; vm.repo.updateSettings { it.copy(updateLatest = f?.version ?: "", updateLastCheck = System.currentTimeMillis()) } }
-        return r.getOrNull()
-    }
-
-    suspend fun download(f: AppUpdate.Found) {
-        cancel = false; progress = 0f; status = "در حال دانلود ${f.file}…"
-        runCatching { withContext(Dispatchers.IO) { AppUpdate.download(ctx, f, socks(), { progress = it }, { cancel }) } }
-            .onSuccess { apk = it; status = "دانلود و بررسی هش انجام شد. «نصب» را بزنید." }
-            .onFailure { status = "خطا: ${AppUpdate.friendly(it)}" }
-        progress = null
-    }
+    val found by AppUpdate.found.collectAsState()
+    // direct, else the running engine's SOCKS port (also Aether/Tor/Clash, whose port the service does not report)
+    val socks = { GozarVpnService.state.value.socksPort ?: ProxyCores.socksPortFor(vm.state.value.settings.engine) }
+    val start = { known: AppUpdate.Found?, dl: Boolean -> AppUpdate.start(ctx, socks, s.updateBeta, known, dl) }
 
     // "update" in the launch dialog or the row at the top of More: straight to the download
-    val start by AppUpdate.startDownload.collectAsState()
-    androidx.compose.runtime.LaunchedEffect(start) {
-        if (!start) return@LaunchedEffect
+    val startDl by AppUpdate.startDownload.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(startDl) {
+        if (!startDl) return@LaunchedEffect
         AppUpdate.startDownload.value = false
-        (found ?: check())?.let { download(it) }
+        start(found, true)
     }
 
     GCard {
         H("به‌روزرسانی برنامه")
         Hint("نسخه‌ی فعلی: $version · از GitHub (اگر مستقیم باز نشد، از طریق اتصال فعلی VPN). فایل با SHA256SUMS.txt همان نسخه بررسی می‌شود.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button({ scope.launch { check() } }, enabled = progress == null) { Text("بررسی به‌روزرسانی") }
+            Button({ start(null, false) }, enabled = !ui.busy) { Text("بررسی به‌روزرسانی") }
             OutlinedButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AppUpdate.RELEASES_PAGE)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("صفحه‌ی انتشارها") }
         }
         status?.let { Text(it, fontSize = 13.sp) }
@@ -94,12 +75,13 @@ fun UpdateCard(vm: AppViewModel, app: AppState) {
             when {
                 p != null -> {
                     LinearProgressIndicator(progress = { fraction(p, 1f) }, modifier = Modifier.fillMaxWidth())
-                    TextButton({ cancel = true }) { Text("لغو دانلود") }
+                    TextButton({ AppUpdate.cancelDownload() }) { Text("لغو دانلود") }
                 }
-                apk == null -> Button({ scope.launch { download(f) } }) { Text("دانلود ${f.version}") }
+                ui.busy -> {}
+                apk == null -> Button({ start(f, true) }) { Text("دانلود ${f.version}") }
                 else -> Button({
                     if (!AppUpdate.canInstall(ctx)) {
-                        status = "اجازه‌ی «نصب برنامه‌های ناشناس» را برای GozarVpn بدهید و برگردید، بعد دوباره «نصب» را بزنید."
+                        AppUpdate.ui.value = ui.copy(status = "اجازه‌ی «نصب برنامه‌های ناشناس» را برای GozarVpn بدهید و برگردید، بعد دوباره «نصب» را بزنید.")
                         ctx.startActivity(AppUpdate.allowInstallSettings(ctx).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     } else ctx.startActivity(AppUpdate.installIntent(ctx, apk!!))
                 }) { Text("نصب") }

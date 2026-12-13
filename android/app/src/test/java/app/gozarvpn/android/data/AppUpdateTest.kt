@@ -59,6 +59,23 @@ class AppUpdateTest {
         assertEquals(true, AppUpdate.needsCheck(t, t - 1000))
     }
 
+    @Test fun fallbackCheckFromSums() {
+        val sums = """
+            ${"1".repeat(64)}  GozarVpn-0.15.6-arm64-v8a-release.apk
+            ${"2".repeat(64)}  GozarVpn-0.15.6-armeabi-v7a-release.apk
+            ${"3".repeat(64)}  GozarVpn-0.15.6-universal-release.apk
+            ${"4".repeat(64)}  GozarVpn-Setup-1.22.5.exe
+        """.trimIndent()
+        val f = AppUpdate.pickFromSums(sums, "0.15.4", listOf("arm64-v8a", "armeabi-v7a"))!!
+        assertEquals("0.15.6", f.version)
+        assertEquals("GozarVpn-0.15.6-arm64-v8a-release.apk", f.file)
+        assertEquals("https://github.com/falconf258/gozarVPN/releases/latest/download/GozarVpn-0.15.6-arm64-v8a-release.apk", f.url)
+        assertEquals(AppUpdate.LATEST_SUMS, f.sumsUrl)
+        assertEquals("GozarVpn-0.15.6-armeabi-v7a-release.apk", AppUpdate.pickFromSums(sums, "0.15.4", listOf("armeabi-v7a"))!!.file)
+        assertEquals("GozarVpn-0.15.6-universal-release.apk", AppUpdate.pickFromSums(sums, "0.15.4", listOf("x86_64"))!!.file)
+        assertNull(AppUpdate.pickFromSums(sums, "0.15.6", listOf("arm64-v8a")))
+    }
+
     @Test fun helpers() {
         assertEquals(1, AppUpdate.cmp("0.10.0", "0.9.9"))
         assertEquals("b".repeat(64), AppUpdate.hashFromSums("${"a".repeat(64)}  x.apk\n${"B".repeat(64)} *y.apk", "y.apk"))

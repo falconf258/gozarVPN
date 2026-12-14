@@ -20,6 +20,25 @@
   <img src="docs/screenshots/windows-settings.png" width="220" alt="مسیر ترافیک در ویندوز">
 </p>
 
+## تم‌ها
+
+از نسخه‌ی ویندوز 1.25.0 و اندروید 0.16.0، برنامه چهار ظاهر دارد که همان لحظه روی همه‌ی صفحه‌ها اعمال می‌شوند. تم را در **اندروید** از تب «بیشتر» › کارت «تم» و در **ویندوز** از تب «تنظیمات» › کارت «تم» انتخاب کنید.
+
+- **هاله‌ی تیره**: پس‌زمینه‌ی سرمه‌ای تیره و یک دکمه‌ی اتصال بزرگ گرد با هاله‌ی آبی
+- **شیشه‌ی مایع**: پس‌زمینه‌ی رنگی و کارت‌های نیمه‌شفاف شیشه‌ای
+- **نقشه و مسیر**: نقشه‌ی آفلاین که مسیر ترافیک را از ایران تا کشور خروجی، با اسم مبدأ و خروجی روی خود نقشه، نشان می‌دهد (برای نقشه هیچ درخواست اینترنتی فرستاده نمی‌شود). دور دکمه‌ی اتصال یک حاله هست: هنگام اتصال می‌چرخد، بعد از وصل شدن سبز و ثابت می‌شود و با خطا کوتاه قرمز چشمک می‌زند
+- **کلاسیک**: همان ظاهر نسخه‌های قبل
+
+<p align="center">
+  <img src="docs/screenshots/windows-theme-halo.png" width="200" alt="تم هاله‌ی تیره">
+  <img src="docs/screenshots/windows-theme-glass.png" width="200" alt="تم شیشه‌ی مایع">
+  <img src="docs/screenshots/windows-theme-route.png" width="200" alt="تم نقشه و مسیر با اسم مبدأ و خروجی">
+  <img src="docs/screenshots/windows-theme-classic.png" width="200" alt="تم کلاسیک">
+</p>
+<p align="center">
+  <img src="docs/screenshots/windows-theme-picker.png" width="200" alt="انتخاب تم در تنظیمات">
+</p>
+
 ## موتورهای اتصال
 
 - **Aether**: اتصال WARP و MASQUE کلودفلر
@@ -34,6 +53,7 @@
 ## امکانات
 
 - **پیدا کردن بهترین آدرس WARP** (ویندوز و اندروید): آدرس‌های WARP کلودفلر را با AmneziaWG روی اینترنت خود شما امتحان می‌کند و بهترینشان را با یک دکمه به پروفایل AmneziaWG آماده‌ی اتصال تبدیل می‌کند. ده آدرس بهتر ذخیره می‌ماند و اگر یکی از کار افتاد، «آدرس بعدی» بدون اسکن دوباره سراغ بعدی می‌رود (توضیح بیشتر در پرسش‌های رایج)
+- **تنظیمات Aether 2.5** (کارت «خروجی و دست‌دادن»؛ اندروید در صفحه‌ی Aether، ویندوز در تب «پروتکل»): انتخاب کشور خروجی WARP×2 از راه NAT64 (فقط با پروتکل WARP×2)، دست‌دادن از کشور دیگر برای گرفتن آی‌پی خارجی با سرعت کامل، و Opener برای رد شدن HTTP/3 از فیلتر
 - **ایران مستقیم**: سایت‌ها و آی‌پی‌های ایرانی بدون VPN باز می‌شوند و بقیه از VPN. لیست «همیشه مستقیم» و «همیشه از VPN» خودتان را هم می‌توانید بنویسید.
 - تست پینگ واقعی و نمایش زنده‌ی سرعت دانلود و آپلود، پینگ و آی‌پی خروجی
 - **آمار مصرف داده**: ساعتی، روزانه، هفتگی، ماهانه یا هر بازه‌ی دلخواه، با نمودار و تفکیک هر موتور
@@ -150,6 +170,15 @@ A free, open-source censorship-circumvention client for **Windows** and **Androi
 - **Tor** (bridges, your own bridges, or Tor over WARP)
 - **Psiphon** (via Aether or on its own)
 - **OpenVPN** `.ovpn` files (the official OpenVPN client, run as a separate program)
+
+Themes (Windows 1.25.0, Android 0.16.0 and later): **Dark Halo**, **Liquid Glass**, **Map & Route**
+(an offline map of your traffic's path from Iran to the exit country with both names on it, and a
+halo round the connect button that sweeps while connecting, turns green when connected and flashes
+red on an error) and **Classic** (the old look). Pick one on Android under More › Theme and on
+Windows under Settings › Theme; it applies at once. Screenshots are in the Persian section above.
+
+Aether 2.5 settings ("Exit and handshake" card): WARP×2 exit country through NAT64, handshake
+through another country for a foreign IP at full speed, and Opener to get HTTP/3 past the filter.
 
 Features: real ping test, live speed/ping/exit-IP stats, a data-usage history (hourly, daily,
 weekly, monthly or any date range), sorting by ping with a "fastest" list across all groups,

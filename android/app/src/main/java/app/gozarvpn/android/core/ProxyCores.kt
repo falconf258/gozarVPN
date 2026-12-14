@@ -57,7 +57,8 @@ object ProxyCores {
 
     // The Android screen uses friendlier names than the core's CLI values.
     private fun aetherProtocol(v: String) = if (v == "wireguard") "wg" else v
-    private fun aetherScan(v: String) = when (v) { "fast" -> "turbo"; "deep" -> "thorough"; else -> v }
+    // "stealth" was never an engine mode (the engine ignored it and scanned as balanced)
+    private fun aetherScan(v: String) = when (v) { "fast" -> "turbo"; "deep" -> "thorough"; "stealth" -> "balanced"; else -> v }
     private fun aetherNoize(v: String) = if (v == "strong") "aggressive" else v
 
     /** Settings -> the engine's documented AETHER_* variables (empty fields = engine default). */
@@ -84,6 +85,11 @@ object ProxyCores {
         s.aetherReconnectSecs.trim().takeIf { it.isNotEmpty() }?.let { put("AETHER_MASQUE_RECONNECT_SECS", it); put("AETHER_WG_RECONNECT_SECS", it) }
         if (s.aetherNoDataCheck) { put("AETHER_MASQUE_NO_DATA_CHECK", "1"); put("AETHER_WG_NO_DATA_CHECK", "1") }
         if (s.aetherNoProfileRetry) put("AETHER_WG_NO_PROFILE_RETRY", "1")
+        // Aether 2.5.0
+        if (protocol == "gool" && s.aetherNat64 != "auto") put("AETHER_NAT64", s.aetherNat64)
+        if (s.aetherOpener != "auto") put("AETHER_OPENER", s.aetherOpener)
+        // the engine refuses --handshake-via with HTTP/2 or IPv6 only
+        if (s.aetherHandshakeVia.isNotBlank() && !s.aetherH2 && s.aetherIp != "6") put("AETHER_HANDSHAKE_VIA", s.aetherHandshakeVia.trim().uppercase())
         put("RUST_LOG_STYLE", "never"); put("NO_COLOR", "1")
     }
 
@@ -106,8 +112,9 @@ object ProxyCores {
             if (cancelled()) error("لغو شد")
             if (!ech && s.aetherEch && !echFailed) continue // ECH attempt didn't fail on ECH; no retry
             echFailed = false
-            val env = aetherEnv(s.copy(aetherEch = ech), p)
-            LogBuffer.add("[core] Aether با پروتکل $p · " + env.filterKeys { it != "AETHER_SOCKS" }.entries.joinToString(" ") { "${it.key}=${it.value}" })
+            // AETHER_NATIVE_LIB_DIR: where Aether 2.5.0 finds libpsiphon.so for --handshake-via
+            val env = aetherEnv(s.copy(aetherEch = ech), p) + ("AETHER_NATIVE_LIB_DIR" to ctx.applicationInfo.nativeLibraryDir)
+            LogBuffer.add("[core] Aether با پروتکل $p · " + env.filterKeys { it != "AETHER_SOCKS" && it != "AETHER_NATIVE_LIB_DIR" }.entries.joinToString(" ") { "${it.key}=${it.value}" })
             try {
                 core.start(
                     ctx, listOf(bin.absolutePath), dir, env, AETHER_SOCKS, timeoutMs = if (order.size > 1) 75_000 else 120_000,

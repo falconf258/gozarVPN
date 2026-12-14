@@ -30,15 +30,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** One donation address. An empty [address] shows "coming soon" and no copy button. */
-data class Wallet(val coin: String, val network: String, val address: String)
+/** One donation address. An empty [address] shows "coming soon" and no copy button. [memo]: exchange deposit tag, required when set. */
+data class Wallet(val coin: String, val network: String, val address: String, val min: String = "", val memo: String = "")
 
-/** Paste the addresses here; nothing else needs to change. */
+/** Paste the addresses here, in display order; nothing else needs to change. */
 val WALLETS = listOf(
-    Wallet("USDT (TRC20) / TRX", "Tron", "TXh8EGxoGRpdscTqZoAm2LuJHdgQRYZVfC"),
-    Wallet("SOL", "Solana", "BwbHCzTcPpznnfa6ST6JtsabmRvVYQDKgKACCyaGsnsR"),
-    Wallet("BTC", "Bitcoin", "bc1qtysesd8c0sm2sa4dykhc3l52p9thxn6j06etld"),
-    Wallet("ETH", "Ethereum (ERC20)", "0xA84B654E5b22AaF2326a690f06AF4044d6e0a4b3"),
+    Wallet("USDT", "Tron (TRC20)", "TJr5FR59kid592JvbpNQEWZEDzmbLXpoWH", "7 USDT"),
+    Wallet("ETH", "Ethereum (ERC20)", "0x00101F7efb7665037f92b0503d506746511a66f3", "0.004 ETH"),
+    Wallet("BTC", "Bitcoin (SegWit)", "bc1qh3fyje87gdxqgpfacmcygwrrdqg9dt4qt4lnax", "0.0001 BTC"),
+    Wallet("TRX", "Tron (TRC20)", "TJr5FR59kid592JvbpNQEWZEDzmbLXpoWH", "5 TRX"),
+    Wallet("SOL", "Solana", "5iYTmnPudcBvh4qwzL22QtUg6jjE2yWP1R7W2hgqNMF2", "0.01 SOL"),
+    Wallet("GRAM (TON)", "TON", "EQDu7zFxNer-m7noUaiFfsnSG0df4n3PfqBZEfynKOPKXqBQ", "0.13 GRAM", memo = "181709"),
 )
 
 private const val PRIVACY_FA = """
@@ -136,7 +138,7 @@ fun DonateDialog(onClose: () -> Unit) {
             Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     "اگر GozarVpn به کارتان آمده و دوست دارید حمایت کنید، می‌توانید به یکی از این آدرس‌ها رمزارز بفرستید. حمایت کاملاً اختیاری است و هیچ بخشی از برنامه به آن بستگی ندارد.\n\n" +
-                        "هر ارز را فقط روی شبکه‌ی همان ردیف بفرستید؛ مثلاً USDT فقط روی Tron (TRC20). ارسال روی شبکه‌ی اشتباه برگشت ندارد.",
+                        "هر ارز را فقط روی شبکه‌ی همان ردیف بفرستید؛ مثلاً USDT فقط روی Tron (TRC20). ارسال روی شبکه‌ی اشتباه یا کمتر از حداقلِ هر ردیف برگشت ندارد.",
                     fontSize = 13.sp, lineHeight = 21.sp,
                 )
                 for (w in WALLETS) {
@@ -150,9 +152,18 @@ fun DonateDialog(onClose: () -> Unit) {
                         }
                         if (w.address.isBlank()) Text("به‌زودی", color = Muted, fontSize = 12.sp)
                         else Text(w.address, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp, color = Muted)
+                        if (w.min.isNotBlank()) Text("حداقل / Min: ${w.min}", color = Muted, fontSize = 12.sp)
+                        if (w.memo.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Memo: ${w.memo}", fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
+                            TextButton({
+                                (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Memo", w.memo))
+                                Toast.makeText(ctx, "Memo کپی شد", Toast.LENGTH_SHORT).show()
+                            }) { Text("کپی Memo") }
+                        }
+                        if (w.memo.isNotBlank()) Text("بدون Memo نفرستید؛ پول به حساب نمی‌رسد. / Send only with the Memo.", color = androidx.compose.ui.graphics.Color(0xFFE57373), fontSize = 12.sp)
                     }
                 }
-                Text("If GozarVpn helps you, you can support it with crypto. It is completely optional and changes nothing in the app.", color = Muted, fontSize = 11.5.sp)
+                Text("If GozarVpn helps you, you can support it with crypto. It is completely optional and changes nothing in the app. Send each coin only on the network shown in its row; amounts below the minimum are lost.", color = Muted, fontSize = 11.5.sp)
             }
         },
         confirmButton = { TextButton(onClose) { Text("بستن") } },

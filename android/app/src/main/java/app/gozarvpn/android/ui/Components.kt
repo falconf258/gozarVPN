@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.sp
 fun GCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Card(
         // a translucent container has no matching content colour, so set it (else text turns black)
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f), contentColor = MaterialTheme.colorScheme.onSurface),
-        border = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color(0x0DFFFFFF)))),
-        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = LocalPalette.current.card, contentColor = LocalPalette.current.text),
+        border = BorderStroke(1.dp, Brush.verticalGradient(listOf(LocalPalette.current.cardBorder, LocalPalette.current.cardBorder2))),
+        shape = RoundedCornerShape(if (LocalPalette.current.id == "classic") 20.dp else 22.dp),
         modifier = modifier.fillMaxWidth(),
     ) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
 }
@@ -51,7 +51,7 @@ fun PillTabs(
     selected: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    colorsOf: (String) -> Pair<Color, Color> = { Orange to Rose },
+    colorsOf: ((String) -> Pair<Color, Color>)? = null,
     onSelect: (String) -> Unit,
 ) {
     Row(
@@ -62,7 +62,7 @@ fun PillTabs(
     ) {
         for ((value, label) in options) {
             val on = value == selected
-            val (c1, c2) = colorsOf(value)
+            val (c1, c2) = colorsOf?.invoke(value) ?: (Orange to Rose)
             Box(
                 Modifier.clip(RoundedCornerShape(12.dp))
                     .then(if (on) Modifier.background(Brush.horizontalGradient(listOf(c1.copy(alpha = 0.85f), c2.copy(alpha = 0.85f)))) else Modifier)

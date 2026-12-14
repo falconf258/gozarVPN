@@ -109,7 +109,12 @@ fun HomeScreen(vm: AppViewModel, app: AppState, vpn: VpnUiState, onToggle: () ->
             CornerButton("🔒 حریم خصوصی", Color.White, Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterRight)) { privacy = true }
             CornerButton("♥ حمایت", Color(0xFFFDA4AF), Modifier.align(androidx.compose.ui.AbsoluteAlignment.CenterLeft)) { donate = true }
         }
-        ConnectOrb(vpn.status, c1, c2, stateColor, clock, onToggle)
+        when (LocalPalette.current.id) {
+            "halo" -> HaloOrb(vpn.status, stateColor, clock, onToggle)
+            "glass" -> GlassOrb(vpn.status, stateColor, clock, onToggle)
+            "route" -> RouteHero(vpn.status, stateColor, s, exit, clock, onToggle)
+            else -> ConnectOrb(vpn.status, c1, c2, stateColor, clock, onToggle)
+        }
         Spacer(Modifier.height(8.dp))
 
         // status pill with the exit flag

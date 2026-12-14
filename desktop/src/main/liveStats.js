@@ -119,7 +119,7 @@ function exitInfo(socksAddr, timeoutMs = 10000) {
       res.on('data', (d) => { body += d; });
       res.on('end', () => {
         const kv = Object.fromEntries(body.split('\n').map((l) => l.split('=')).filter((p) => p.length === 2));
-        resolve(kv.ip ? { ip: kv.ip, cc: kv.loc || '', ms: Date.now() - t0 } : null);
+        resolve(kv.ip ? { ip: kv.ip, cc: kv.loc || '', colo: kv.colo || '', warp: kv.warp === 'on' || kv.warp === 'plus', ms: Date.now() - t0 } : null);
       });
     });
     req.on('timeout', () => req.destroy());

@@ -55,4 +55,6 @@ const store = new Store({
 try { if (readsAsJson(file)) fs.copyFileSync(file, backup); } catch { /* backup is best-effort */ }
 
 store.freshInstall = freshInstall;
+// a fresh install starts on the new default theme; older installs keep their look (no uiTheme = classic)
+if (freshInstall) store.set('ui', { ...store.get('ui'), uiTheme: 'halo' });
 module.exports = store;

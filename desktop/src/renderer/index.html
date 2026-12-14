@@ -68,10 +68,14 @@
             <button id="open-privacy" class="corner-btn" title="حریم خصوصی / Privacy">🔒 حریم خصوصی</button>
             <button id="open-donate" class="corner-btn donate" title="حمایت از سازنده / Support">♥ حمایت</button>
           </div>
+          <div class="route-hero" id="route-hero" hidden>
+            <div class="route-map" id="route-map" role="img" aria-label="نقشه‌ی مسیر"></div>
+            <div class="route-info"><b id="route-exit">خروجی: نامشخص</b><small id="route-how" class="muted"></small></div>
+          </div>
           <div class="orb-wrap">
             <span class="orb-halo" aria-hidden="true"></span>
             <span class="orb-arc" aria-hidden="true"></span>
-            <button class="status-ring" id="status-ring" title="اتصال / قطع">
+            <button class="status-ring" id="status-ring" title="اتصال / قطع" data-label="اتصال">
               <span class="ring-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></span>
             </button>
           </div>
@@ -158,6 +162,7 @@
           </div>
         </div>
         <div class="card"><h3>پروتکل و اسکن</h3><div class="form-grid" id="form-protocol"></div></div>
+        <div class="card"><h3>خروجی و دست‌دادن (Aether 2.5)</h3><div class="form-grid" id="form-exit"></div></div>
         <div class="card"><h3>اتصال</h3><div class="form-grid" id="form-connection"></div></div>
       </section>
 
@@ -574,6 +579,11 @@
 
       <section class="tab" id="tab-settings" data-group="more">
         <div class="card">
+          <h3>تم</h3>
+          <div class="theme-grid" id="theme-grid"></div>
+          <p class="muted" style="font-size:11.5px">تم همان لحظه عوض می‌شود و روی همه‌ی صفحه‌ها اعمال می‌شود. «کلاسیک» ظاهر نسخه‌های قبل است.</p>
+        </div>
+        <div class="card">
           <h3>مسیر ترافیک</h3>
           <div class="field">
             <label for="routing-mode">کدام ترافیک از VPN برود؟</label>
@@ -705,6 +715,7 @@
     </nav>
   </div>
 
+  <script src="worldmap.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

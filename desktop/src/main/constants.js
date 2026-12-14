@@ -51,8 +51,19 @@ module.exports = {
     { group: 'connection', key: 'AETHER_WG_PEER', type: 'text', label: 'پیر اجباری WireGuard بیرونی (اختیاری)', placeholder: 'ip:port' },
 
     { group: 'protocol', key: 'AETHER_PROTOCOL', type: 'select', label: 'پروتکل', options: ['masque', 'wg', 'gool'], default: 'masque' },
-    { group: 'protocol', key: 'AETHER_SCAN', type: 'select', label: 'حالت اسکن', options: ['turbo', 'balanced', 'thorough', 'stealth', 'ironclad'], default: 'balanced' },
-    { group: 'protocol', key: 'AETHER_NOIZE', type: 'select', label: 'پروفایل مبهم‌سازی (Noize)', options: ['off', 'light', 'balanced', 'aggressive'], default: 'balanced' },
+    { group: 'protocol', key: 'AETHER_SCAN', type: 'select', label: 'حالت اسکن', options: ['turbo', 'balanced', 'thorough', 'verified', 'ironclad'], default: 'balanced' },
+    { group: 'protocol', key: 'AETHER_NOIZE', type: 'select', label: 'پروفایل مبهم‌سازی (Noize)', options: ['off', 'light', 'firewall', 'balanced', 'gfw', 'aggressive'], default: 'balanced' },
+
+    // Aether 2.5.0; '' = not set, so the engine keeps its own default (auto)
+    { group: 'exit', key: 'AETHER_NAT64', type: 'select', label: 'خروجی WARP×2 (NAT64)', options: ['', 'NL', 'GB', 'FI', 'US', 'off'],
+      optionLabels: { '': 'خودکار', NL: 'هلند', GB: 'انگلیس', FI: 'فنلاند', US: 'آمریکا', off: 'مستقیم (مثل قبل)' },
+      hint: 'فقط برای WARP×2: هاپ داخلی از راه یک NAT64 عمومی در این کشور می‌رود و آی‌پی خروجی مال همان کشور می‌شود.' },
+    { group: 'exit', key: 'AETHER_HANDSHAKE_VIA', type: 'select', label: 'دست‌دادن از کشور دیگر', options: ['', 'DE', 'NL', 'GB', 'FR', 'US'],
+      optionLabels: { '': 'خاموش', DE: 'آلمان', NL: 'هلند', GB: 'انگلیس', FR: 'فرانسه', US: 'آمریکا' },
+      hint: 'دست‌دادن اول از راه سایفون در این کشور انجام می‌شود، بعد ترافیک مستقیم و با سرعت کامل می‌رود و آی‌پی خروجی مال همان کشور می‌ماند. از ایران، آلمان جواب می‌دهد. فقط با HTTP/3: اگر «استفاده از HTTP/2» (تب MASQUE) روشن باشد یا حالت IP فقط v6 باشد، اثری ندارد.' },
+    { group: 'exit', key: 'AETHER_OPENER', type: 'select', label: 'Opener (جلوی دست‌دادن HTTP/3)', options: ['', 'stun', 'quic-v2', 'off'],
+      optionLabels: { '': 'خودکار', stun: 'STUN', 'quic-v2': 'QUIC v2', off: 'خاموش' },
+      hint: 'بسته‌ای شبیه تماس صوتی (STUN) یا QUIC v2 جلوی دست‌دادن می‌فرستد تا فیلتر جریان UDP را قطع نکند. «خودکار» هر دو را امتحان می‌کند.' },
 
     { group: 'masque', key: 'AETHER_MASQUE_HTTP2', type: 'bool', label: 'استفاده از HTTP/2 به‌جای HTTP/3', default: false },
     { group: 'masque', key: 'AETHER_MASQUE_H2_PEER', type: 'text', label: 'پیر HTTP/2 (اختیاری)' },

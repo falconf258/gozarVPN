@@ -78,6 +78,14 @@ data class Settings(
     val aetherReconnectSecs: String = "",
     val aetherNoProfileRetry: Boolean = false,
     val aetherLogLevel: String = "info",
+    /** Aether 2.5.0 AETHER_NAT64: how WARP×2 (gool) reaches its inner hop: auto | NL | GB | FI | US | off. */
+    val aetherNat64: String = "auto",
+    /** Aether 2.5.0 AETHER_HANDSHAKE_VIA: two-letter region whose Psiphon makes the HTTP/3 handshake ("" = off). */
+    val aetherHandshakeVia: String = "",
+    /** Aether 2.5.0 AETHER_OPENER: auto | stun | quic-v2 | off. */
+    val aetherOpener: String = "auto",
+    /** Look of the app: classic (up to 0.15.11) | halo | glass | route. Existing installs keep classic; new ones start on halo (Repo). */
+    val uiTheme: String = "classic",
     /** Split tunnelling: all | only (just [perAppPackages] use the VPN) | except (all but them). */
     val perAppMode: String = "all",
     val perAppPackages: List<String> = emptyList(),

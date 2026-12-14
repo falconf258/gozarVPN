@@ -1,6 +1,6 @@
 'use strict';
 
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, execFileSync } = require('child_process');
 const { EventEmitter } = require('events');
 const fs = require('fs');
 const path = require('path');
@@ -32,10 +32,85 @@ function buildEnv(settings) {
   // fail to route ANY traffic — not just unproxied traffic — once a
   // SOCKS-only proxy string is set system-wide. See systemProxy.js.
   if (!env.AETHER_HTTP_PROXY) env.AETHER_HTTP_PROXY = DEFAULT_HTTP_PROXY;
+  // "stealth" was never an engine scan mode (the engine scanned as balanced); older settings may hold it
+  if (env.AETHER_SCAN === 'stealth') env.AETHER_SCAN = 'balanced';
+  // the engine refuses --handshake-via with HTTP/2 or IPv6 only, so leave it out there
+  if (env.AETHER_HANDSHAKE_VIA && (env.AETHER_MASQUE_HTTP2 === '1' || env.AETHER_IP === 'v6')) delete env.AETHER_HANDSHAKE_VIA;
+  // only gool (WARP×2) goes through a NAT64; on masque/wg the engine just warns that it ignores it
+  if (env.AETHER_NAT64 && (env.AETHER_PROTOCOL || 'masque') !== 'gool') delete env.AETHER_NAT64;
   // Force predictable, colorless, line-based logs so we can parse them.
   env.RUST_LOG_STYLE = 'never';
   env.NO_COLOR = '1';
   return env;
+}
+
+// Aether 2.5.0 saves what it writes (identities, the Psiphon config, ...) with an owner-only ACL:
+// D:PAI(A;;FA;;;OW)(A;;FA;;;SY)(A;;FA;;;BA). Anything it wrote while the app ran as administrator
+// is owned by the Administrators group, so a later run without administrator rights cannot open it
+// and the core quits at once with "io: Access is denied. (os error 5)".
+
+const denied = (err) => err.code === 'EPERM' || err.code === 'EACCES';
+
+/** Paths under [dir] this process cannot open (files: read+write, folders: list). A busy file is fine. */
+function blockedPaths(dir, depth = 4) {
+  const out = [];
+  let names;
+  try { names = fs.readdirSync(dir); } catch (err) { if (denied(err)) out.push(dir); return out; }
+  for (const name of names) {
+    const p = path.join(dir, name);
+    let st;
+    try { st = fs.statSync(p); } catch (err) { if (denied(err)) out.push(p); continue; }
+    if (st.isDirectory()) { if (depth > 0) out.push(...blockedPaths(p, depth - 1)); continue; }
+    if (/\.exe$/i.test(name)) continue; // only run, never opened for writing
+    try { fs.closeSync(fs.openSync(p, 'r+')); } catch (err) { if (denied(err)) out.push(p); }
+  }
+  return out;
+}
+
+/**
+ * A folder the core can use without administrator rights: [dir] itself, or "<dir>-user" when
+ * something in [dir] is locked to Administrators. Readable identities are copied over (never
+ * overwriting), so the account usually carries on; a locked one is made anew there.
+ */
+function usableDir(dir) {
+  const blocked = blockedPaths(dir);
+  if (!blocked.length) return { dir, blocked };
+  const alt = `${dir}-user`;
+  fs.mkdirSync(alt, { recursive: true });
+  for (const name of fs.readdirSync(dir)) {
+    const src = path.join(dir, name);
+    if (!/\.toml$/i.test(name) || blocked.includes(src) || fs.existsSync(path.join(alt, name))) continue;
+    try { fs.copyFileSync(src, path.join(alt, name)); } catch { /* not needed to start */ }
+  }
+  return { dir: alt, blocked, altBlocked: blockedPaths(alt) };
+}
+
+function currentUser() {
+  if (!process.env.USERNAME) return null;
+  return process.env.USERDOMAIN ? `${process.env.USERDOMAIN}\\${process.env.USERNAME}` : process.env.USERNAME;
+}
+
+/**
+ * Gives the signed-in user full access to everything under [dirs], so a run without administrator
+ * rights can open what an administrator run wrote. Changing the owner instead does not work: Windows
+ * then turns the OWNER RIGHTS entry inherit-only and the file is locked even for its new owner.
+ * Without administrator rights a locked file is skipped (/C goes on).
+ */
+function giveToUser(dirs) {
+  const user = currentUser();
+  if (process.platform !== 'win32' || !user) return;
+  for (const dir of new Set(dirs.filter(Boolean))) {
+    if (fs.existsSync(dir)) execFile('icacls', [dir, '/grant', `${user}:(OI)(CI)F`, '/T', '/C', '/Q'], { windowsHide: true }, () => {});
+  }
+}
+
+/** aether.exe / psiphon-tunnel-core.exe processes this account cannot see into: they run as administrator. */
+function elevatedCores() {
+  if (process.platform !== 'win32') return [];
+  const ps = `Get-CimInstance Win32_Process -Filter "Name='aether.exe' or Name='psiphon-tunnel-core.exe'" | ForEach-Object { "$($_.ProcessId)|$($_.Name)|$($_.ExecutablePath)" }`;
+  let out = '';
+  try { out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 10000, encoding: 'utf8' }); } catch { return []; }
+  return out.split(/\r?\n/).map((l) => l.trim().split('|')).filter(([pid, , exe]) => pid && !exe).map(([pid, name]) => ({ pid: Number(pid), name }));
 }
 
 // Recognizes the handful of log lines that matter for GUI state, based on
@@ -124,7 +199,24 @@ class CoreManager extends EventEmitter {
 
     const env = { ...process.env, ...buildEnv(settings), ...(opts.env || {}) };
     for (const k of Object.keys(env)) if (env[k] == null) delete env[k];
-    const cwd = path.dirname(exePath);
+    const homeDir = path.dirname(exePath);
+    const homePsiphon = env.AETHER_PSIPHON_DIR;
+    let cwd = homeDir;
+    const accessNotes = [];
+    if (process.platform === 'win32') {
+      const swap = (dir) => {
+        const r = usableDir(dir);
+        if (r.dir !== dir) {
+          accessNotes.push(`[gui] ${r.blocked.length} file(s) here were saved by a run as administrator and cannot be opened without it (${r.blocked.slice(0, 3).map((p) => path.relative(dir, p) || p).join(', ')}); using ${r.dir} for this run. Run GozarVpn as administrator once to open them to this account again.`);
+          if (r.altBlocked.length) accessNotes.push(`[gui] still locked: ${r.altBlocked.join(', ')}`);
+        }
+        return r.dir;
+      };
+      cwd = swap(homeDir);
+      if (homePsiphon && fs.existsSync(homePsiphon)) env.AETHER_PSIPHON_DIR = swap(homePsiphon);
+    }
+    let sawDenied = false;
+    let reachedConnected = false;
 
     this.address = null;
     this.socksAddress = null;
@@ -143,6 +235,9 @@ class CoreManager extends EventEmitter {
     // from the very first status event instead of momentarily reporting
     // running:false and leaving the UI stuck on "Connect".
     this._setStatus('starting');
+    for (const note of accessNotes) this._pushLog('warn', note);
+    // an administrator run opens what it wrote to the user (Aether rewrites some files at every start)
+    const fixOwners = () => { if (!reachedConnected) { reachedConnected = true; giveToUser([homeDir, homePsiphon]); } };
 
     const handleChunk = (raw) => {
       const text = raw.toString('utf8');
@@ -155,8 +250,10 @@ class CoreManager extends EventEmitter {
         if (lm) level = lm[1].toLowerCase();
 
         this._pushLog(level, line);
+        if (/os error 5\)/.test(line)) sawDenied = true;
 
         if (opts.readyPorts && this.status !== 'connected' && /psiphon is ready/i.test(line)) {
+          fixOwners();
           this._setStatus('connected', { kind: 'socks', address: opts.readyPorts.socks });
           this._setStatus('connected', { kind: 'http', address: opts.readyPorts.http });
           continue;
@@ -166,6 +263,7 @@ class CoreManager extends EventEmitter {
           if (classification.state === 'connected' && opts.readyPorts) {
             // the core's own listener; Psiphon readiness comes from its "is ready" line below
           } else if (classification.state === 'connected') {
+            fixOwners();
             this._setStatus('connected', classification.kind === 'http'
               ? { kind: 'http', address: classification.address }
               : { kind: 'socks', address: classification.address || DEFAULT_SOCKS });
@@ -192,6 +290,8 @@ class CoreManager extends EventEmitter {
 
     proc.on('exit', (code, signal) => {
       this._pushLog('info', `[gui] core process exited (code=${code}, signal=${signal})`);
+      giveToUser([homeDir, homePsiphon]);
+      if (sawDenied && !reachedConnected) this._explainDenied([cwd, env.AETHER_PSIPHON_DIR]);
       this.proc = null;
       this.address = null;
       this.socksAddress = null;
@@ -258,6 +358,18 @@ class CoreManager extends EventEmitter {
     });
   }
 
+  /** After "Access is denied" names what is in the way, so the log says more than "os error 5". */
+  _explainDenied(dirs) {
+    const blocked = dirs.filter((d) => d && fs.existsSync(d)).flatMap((d) => blockedPaths(d));
+    for (const p of blocked) this._pushLog('error', `[gui] locked: ${p}`);
+    const stray = elevatedCores();
+    for (const s of stray) this._pushLog('error', `[gui] ${s.name} (pid ${s.pid}) is running as administrator`);
+    const why = stray.length
+      ? `یک ${stray.map((s) => s.name).join(' و ')} از اجرای قبلی «با دسترسی مدیر» هنوز باز است و برنامه بدون دسترسی مدیر نمی‌تواند آن را ببندد. ویندوز را ری‌استارت کنید یا یک بار GozarVpn را با دسترسی مدیر باز و قطع کنید.`
+      : 'فایل‌هایی که اجرای قبلی «با دسترسی مدیر» ساخته، بدون دسترسی مدیر باز نمی‌شوند. یک بار GozarVpn را با دسترسی مدیر باز کنید و وصل شوید تا دسترسی‌ها درست شوند.';
+    this._pushLog('error', `[gui] Aether: دسترسی رد شد (Access is denied). ${why}`);
+  }
+
   clearLogs() {
     this.logBuffer = [];
   }
@@ -269,4 +381,4 @@ class CoreManager extends EventEmitter {
   }
 }
 
-module.exports = { CoreManager, buildEnv };
+module.exports = { CoreManager, buildEnv, blockedPaths, usableDir };

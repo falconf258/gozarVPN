@@ -29,7 +29,8 @@ class Repo private constructor(context: Context) {
                 LogBuffer.add("خواندن ${f.name} ناموفق بود: ${e.message?.take(160)}")
             }
         }
-        return AppState()
+        // a fresh install starts on the new default theme; older state files keep their look ("classic")
+        return AppState().let { it.copy(settings = it.settings.copy(uiTheme = "halo")) }
     }
 
     @Synchronized

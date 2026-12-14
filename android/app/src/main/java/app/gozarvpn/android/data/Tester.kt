@@ -133,7 +133,7 @@ object Tester {
      * Exit IP and country code as the internet sees them (Cloudflare's trace page), through
      * the engine's SOCKS port when given (our app is outside the TUN then), else through the TUN.
      */
-    data class ExitInfo(val ip: String, val cc: String, val warp: Boolean) {
+    data class ExitInfo(val ip: String, val cc: String, val warp: Boolean, val colo: String = "") {
         // Cloudflare places WARP exits in the user's own country (it reports loc=IR from Iran),
         // so for WARP the country says nothing about where traffic leaves: no flag then.
         fun flagCode(): String? = cc.takeIf { !warp && it.length == 2 }
@@ -147,7 +147,7 @@ object Tester {
         c.connectTimeout = 10000; c.readTimeout = 10000
         val body = try { c.inputStream.bufferedReader().readText() } finally { c.disconnect() }
         val kv = body.lines().mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
-        kv["ip"]?.let { ExitInfo(it, kv["loc"] ?: "", kv["warp"] == "on" || kv["warp"] == "plus") }
+        kv["ip"]?.let { ExitInfo(it, kv["loc"] ?: "", kv["warp"] == "on" || kv["warp"] == "plus", kv["colo"] ?: "") }
     } catch (_: Throwable) { null }
 
     /** Is the internet reachable through the running VPN? Returns the delay in ms or null. */

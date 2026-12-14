@@ -13,6 +13,7 @@ const state = {
 const GROUP_TARGET = {
   connection: 'form-connection',
   protocol: 'form-protocol',
+  exit: 'form-exit',
   masque: 'form-masque',
   wireguard: 'form-wireguard',
   zerotrust: 'form-zerotrust',
@@ -34,7 +35,7 @@ const PRESETS = [
   { label: 'Turbo', desc: 'سریع‌ترین اسکن', scan: 'turbo', noize: 'off' },
   { label: 'Balanced', desc: 'پیش‌فرض متعادل', scan: 'balanced', noize: 'balanced' },
   { label: 'Thorough', desc: 'اسکن دقیق‌تر', scan: 'thorough', noize: 'balanced' },
-  { label: 'Stealth', desc: 'مخفی‌کاری بالا', scan: 'stealth', noize: 'aggressive' },
+  { label: 'Verified', desc: 'فقط گیت‌وی‌های تأییدشده', scan: 'verified', noize: 'gfw' },
   { label: 'Ironclad', desc: 'بررسی واقعی HTTP هر کاندید', scan: 'ironclad', noize: 'aggressive' }
 ];
 
@@ -140,12 +141,21 @@ function renderField(field) {
   if (field.type === 'select') {
     const select = el('select');
     for (const opt of field.options) {
-      const optEl = el('option', { value: opt }, opt === '' ? '(پیش‌فرض)' : opt);
+      const label = field.optionLabels && field.optionLabels[opt] != null ? field.optionLabels[opt] : opt === '' ? '(پیش‌فرض)' : opt;
+      const optEl = el('option', { value: opt }, label);
       if (opt === value) optEl.selected = true;
       select.appendChild(optEl);
     }
-    select.addEventListener('change', () => setSetting(field.key, select.value));
+    select.addEventListener('change', () => { setSetting(field.key, select.value); if (field.hint || field.key === 'AETHER_PROTOCOL') renderForms(); });
+    if (field.key === 'AETHER_NAT64' && (state.currentSettings.AETHER_PROTOCOL || 'masque') !== 'gool') select.disabled = true;
     wrap.appendChild(select);
+    if (field.hint) wrap.appendChild(el('small', { class: 'muted hint' }, field.hint));
+    if (field.key === 'AETHER_NAT64' && (state.currentSettings.AETHER_PROTOCOL || 'masque') !== 'gool') {
+      wrap.appendChild(el('small', { class: 'hint warn' }, 'فقط با پروتکل WARP×2 (gool) کار می‌کند؛ با پروتکل فعلی فرستاده نمی‌شود.'));
+    }
+    if (field.key === 'AETHER_HANDSHAKE_VIA' && value && (state.currentSettings.AETHER_MASQUE_HTTP2 || state.currentSettings.AETHER_IP === 'v6')) {
+      wrap.appendChild(el('small', { class: 'hint warn' }, '⚠ الان HTTP/2 روشن است یا IP فقط v6 است، پس این گزینه اثری ندارد.'));
+    }
     return wrap;
   }
 
@@ -271,6 +281,7 @@ async function populateProfiles() {
   }
   select.value = state.activeProfile;
 
+  applyTheme(data.ui.uiTheme || 'classic', false);
   document.getElementById('ui-launch-startup').checked = !!data.ui.launchOnStartup;
   document.getElementById('ui-start-minimized').checked = !!data.ui.startMinimized;
   document.getElementById('ui-close-action').value = data.ui.closeAction || (data.ui.closeToTray === false ? 'quit' : 'ask');
@@ -447,7 +458,10 @@ function setStatusUi(stateData) {
   document.querySelector('.app').classList.toggle('is-connected', status === 'connected');
   const ring = document.getElementById('status-ring');
   ring.className = `status-ring ${status}`;
+  ring.dataset.label = status === 'connected' ? 'قطع اتصال' : status === 'stopped' || status === 'error' ? 'اتصال' : 'لغو اتصال';
   document.getElementById('status-ring-text').textContent = statusLabel;
+  if (status !== 'connected') lastExit = null;
+  renderRouteMap();
 
   document.getElementById('dash-addr').textContent = stateData.address || '-';
   document.getElementById('proxy-addr').textContent = stateData.address
@@ -1898,7 +1912,7 @@ async function renderEngineOptions() {
   if (engine === 'aether') {
     const cur = state.currentSettings;
     row('پروتکل', select([['masque', 'MASQUE'], ['wg', 'WireGuard'], ['gool', 'WARP×2 (gool)']], cur.AETHER_PROTOCOL || 'masque', (v) => { setSetting('AETHER_PROTOCOL', v); renderForms(); refreshDashboardMeta(); }));
-    row('حالت اسکن', select([['turbo', 'سریع'], ['balanced', 'متعادل'], ['thorough', 'کامل'], ['stealth', 'مخفی'], ['ironclad', 'ironclad']], cur.AETHER_SCAN || 'balanced', (v) => { setSetting('AETHER_SCAN', v); renderForms(); refreshDashboardMeta(); }));
+    row('حالت اسکن', select([['turbo', 'سریع'], ['balanced', 'متعادل'], ['thorough', 'کامل'], ['verified', 'فقط تأییدشده‌ها'], ['ironclad', 'ironclad']], cur.AETHER_SCAN || 'balanced', (v) => { setSetting('AETHER_SCAN', v); renderForms(); refreshDashboardMeta(); }));
   } else if (engine === 'openvpn') {
     const data = await window.aether.listOpenvpn();
     if (data.profiles.length) {
@@ -1976,6 +1990,7 @@ async function probeStats() {
   ping.className = !r ? 'bad' : r.ms < 400 ? 'good' : r.ms < 1000 ? 'warn' : 'bad';
   // Windows fonts draw flag emoji as two letters, so the country code is shown as text
   document.getElementById('st-ip').textContent = r ? `${r.ip}${r.cc ? ` · ${r.cc}` : ''}` : 'آی‌پی خروجی دریافت نشد';
+  lastExit = r; renderRouteMap();
 }
 let statsTimer = null;
 function wireLiveStats() {
@@ -2164,10 +2179,13 @@ async function wireTrafficTab() {
 // ---------- Privacy / support the developer (home screen) ----------
 // Paste the addresses here; an empty address shows "coming soon" and no copy button.
 const WALLETS = [
-  { coin: 'USDT (TRC20) / TRX', network: 'Tron', address: 'TXh8EGxoGRpdscTqZoAm2LuJHdgQRYZVfC' },
-  { coin: 'SOL', network: 'Solana', address: 'BwbHCzTcPpznnfa6ST6JtsabmRvVYQDKgKACCyaGsnsR' },
-  { coin: 'BTC', network: 'Bitcoin', address: 'bc1qtysesd8c0sm2sa4dykhc3l52p9thxn6j06etld' },
-  { coin: 'ETH', network: 'Ethereum (ERC20)', address: '0xA84B654E5b22AaF2326a690f06AF4044d6e0a4b3' },
+  { coin: 'USDT', network: 'Tron (TRC20)', address: 'TJr5FR59kid592JvbpNQEWZEDzmbLXpoWH', min: '7 USDT' },
+  { coin: 'ETH', network: 'Ethereum (ERC20)', address: '0x00101F7efb7665037f92b0503d506746511a66f3', min: '0.004 ETH' },
+  { coin: 'BTC', network: 'Bitcoin (SegWit)', address: 'bc1qh3fyje87gdxqgpfacmcygwrrdqg9dt4qt4lnax', min: '0.0001 BTC' },
+  { coin: 'TRX', network: 'Tron (TRC20)', address: 'TJr5FR59kid592JvbpNQEWZEDzmbLXpoWH', min: '5 TRX' },
+  { coin: 'SOL', network: 'Solana', address: '5iYTmnPudcBvh4qwzL22QtUg6jjE2yWP1R7W2hgqNMF2', min: '0.01 SOL' },
+  // memo: exchange deposit tag, required when set
+  { coin: 'GRAM (TON)', network: 'TON', address: 'EQDu7zFxNer-m7noUaiFfsnSG0df4n3PfqBZEfynKOPKXqBQ', min: '0.13 GRAM', memo: '181709' },
 ];
 
 const PRIVACY_FA = `خلاصه: GozarVpn حساب کاربری و ثبت‌نام ندارد و هیچ آمار، تبلیغ یا ردیابی‌ای داخلش نیست. سازنده‌ی برنامه سروری ندارد و هیچ اطلاعاتی از شما، کانفیگ‌هایتان یا سایت‌هایی که باز می‌کنید به دستش نمی‌رسد.
@@ -2279,13 +2297,21 @@ function showDonate() {
       copy.addEventListener('click', async () => { await navigator.clipboard.writeText(w.address); copy.textContent = 'کپی شد ✓'; setTimeout(() => { copy.textContent = 'کپی'; }, 1500); });
       head.appendChild(copy);
     }
-    return el('div', { class: 'wallet-row' }, [head, w.address ? el('div', { class: 'wallet-addr' }, w.address) : el('div', { class: 'muted', style: 'font-size:12px' }, 'به‌زودی')]);
+    const parts = [head, w.address ? el('div', { class: 'wallet-addr' }, w.address) : el('div', { class: 'muted', style: 'font-size:12px' }, 'به‌زودی')];
+    if (w.min) parts.push(el('div', { class: 'muted', style: 'font-size:12px' }, `حداقل / Min: ${w.min}`));
+    if (w.memo) {
+      const mc = el('button', { class: 'btn ghost small' }, 'کپی Memo');
+      mc.addEventListener('click', async () => { await navigator.clipboard.writeText(w.memo); mc.textContent = 'کپی شد ✓'; setTimeout(() => { mc.textContent = 'کپی Memo'; }, 1500); });
+      parts.push(el('div', { style: 'display:flex;align-items:center;gap:8px;margin-top:4px' }, [el('b', { class: 'wallet-addr', style: 'opacity:1;font-size:13px' }, `Memo: ${w.memo}`), mc]));
+      parts.push(el('div', { style: 'font-size:12px;color:#e57373' }, 'بدون Memo نفرستید؛ پول به حساب نمی‌رسد. / Send only with the Memo.'));
+    }
+    return el('div', { class: 'wallet-row' }, parts);
   });
   const body = el('div', { class: 'info-text' }, [
     el('p', { style: 'margin-top:0' }, 'اگر GozarVpn به کارتان آمده و دوست دارید حمایت کنید، می‌توانید به یکی از این آدرس‌ها رمزارز بفرستید. حمایت کاملاً اختیاری است و هیچ بخشی از برنامه به آن بستگی ندارد.'),
-    el('p', {}, 'هر ارز را فقط روی شبکه‌ی همان ردیف بفرستید؛ مثلاً USDT فقط روی Tron (TRC20). ارسال روی شبکه‌ی اشتباه برگشت ندارد.'),
+    el('p', {}, 'هر ارز را فقط روی شبکه‌ی همان ردیف بفرستید؛ مثلاً USDT فقط روی Tron (TRC20). ارسال روی شبکه‌ی اشتباه یا کمتر از حداقلِ هر ردیف برگشت ندارد.'),
     ...rows,
-    el('p', { class: 'muted', dir: 'ltr', style: 'font-size:11.5px' }, 'If GozarVpn helps you, you can support it with crypto. It is completely optional and changes nothing in the app.'),
+    el('p', { class: 'muted', dir: 'ltr', style: 'font-size:11.5px' }, 'If GozarVpn helps you, you can support it with crypto. It is completely optional and changes nothing in the app. Send each coin only on the network shown in its row; amounts below the minimum are lost.'),
   ]);
   infoModal('حمایت از سازنده', body);
 }
@@ -2515,3 +2541,112 @@ async function init() {  state.schema = await window.aether.getEnvSchema();
 }
 
 init();
+
+// ---------- Themes (Settings › Theme) and the Map & Route home ----------
+const THEMES = [
+  { id: 'halo', name: 'هاله‌ی تیره' }, { id: 'glass', name: 'شیشه‌ی مایع' },
+  { id: 'route', name: 'نقشه و مسیر' }, { id: 'classic', name: 'کلاسیک' },
+];
+function applyTheme(id, save = true) {
+  if (!THEMES.some((t) => t.id === id)) id = 'classic';
+  document.querySelector('.app').dataset.theme = id;
+  document.getElementById('route-hero').hidden = id !== 'route';
+  const grid = document.getElementById('theme-grid');
+  if (!grid.childElementCount) {
+    for (const t of THEMES) {
+      const b = el('button', { class: 'theme-opt', 'data-id': t.id, type: 'button' });
+      b.innerHTML = `<span class="theme-prev tp-${t.id}"><i></i></span><span class="theme-name"></span>`;
+      b.querySelector('.theme-name').textContent = t.name;
+      b.addEventListener('click', () => applyTheme(t.id));
+      grid.appendChild(b);
+    }
+  }
+  for (const b of grid.children) { b.classList.toggle('active', b.dataset.id === id); b.setAttribute('aria-pressed', b.dataset.id === id); }
+  if (save) window.aether.setUiPrefs({ uiTheme: id });
+  renderRouteMap();
+}
+
+let lastExit = null;
+const COUNTRY_POS = {
+  IR: [51.4, 35.7], DE: [8.7, 50.1], NL: [4.9, 52.4], GB: [-0.1, 51.5], FR: [2.35, 48.85], US: [-77, 39], CA: [-79.4, 43.7],
+  SE: [18, 59.3], FI: [24.9, 60.2], AT: [16.4, 48.2], CH: [8.5, 47.4], SG: [103.8, 1.35], JP: [139.7, 35.7], TR: [29, 41],
+  AE: [55.3, 25.2], IT: [9.2, 45.5], ES: [-3.7, 40.4], PL: [21, 52.2], RO: [26.1, 44.4], RU: [37.6, 55.75], IN: [72.9, 19.1],
+  HK: [114.2, 22.3], AU: [151.2, -33.9], BR: [-46.6, -23.5], NO: [10.75, 59.9], DK: [12.6, 55.7], BE: [4.35, 50.85], CZ: [14.4, 50.1],
+  BG: [23.3, 42.7], AM: [44.5, 40.2], GE: [44.8, 41.7], AZ: [49.9, 40.4], QA: [51.5, 25.3], IL: [34.8, 32.1], KR: [127, 37.5],
+};
+const COUNTRY_FA = {
+  DE: 'آلمان', NL: 'هلند', GB: 'انگلیس', FR: 'فرانسه', US: 'آمریکا', CA: 'کانادا', SE: 'سوئد', FI: 'فنلاند', AT: 'اتریش', CH: 'سوئیس',
+  SG: 'سنگاپور', JP: 'ژاپن', TR: 'ترکیه', AE: 'امارات', IT: 'ایتالیا', ES: 'اسپانیا', PL: 'لهستان', RO: 'رومانی', RU: 'روسیه', IN: 'هند',
+  HK: 'هنگ‌کنگ', AU: 'استرالیا', BR: 'برزیل', NO: 'نروژ', DK: 'دانمارک', BE: 'بلژیک', CZ: 'چک', BG: 'بلغارستان', AM: 'ارمنستان',
+  GE: 'گرجستان', AZ: 'آذربایجان', QA: 'قطر', IL: 'اسرائیل', KR: 'کره‌ی جنوبی',
+};
+// Cloudflare data-centre codes (the trace's colo) for the usual WARP exits from Iran
+const COLO_CC = {
+  FRA: 'DE', DUS: 'DE', HAM: 'DE', MUC: 'DE', TXL: 'DE', BER: 'DE', AMS: 'NL', LHR: 'GB', MAN: 'GB', CDG: 'FR', MRS: 'FR', ARN: 'SE',
+  HEL: 'FI', VIE: 'AT', ZRH: 'CH', GVA: 'CH', IST: 'TR', DXB: 'AE', MXP: 'IT', FCO: 'IT', MAD: 'ES', WAW: 'PL', OTP: 'RO', SIN: 'SG',
+  NRT: 'JP', HKG: 'HK', EVN: 'AM', TBS: 'GE', GYD: 'AZ', DOH: 'QA', TLV: 'IL', SOF: 'BG', PRG: 'CZ', CPH: 'DK', OSL: 'NO', BRU: 'BE',
+};
+/** Where traffic leaves, and how we know: the real exit check first, then what the settings ask for. */
+function routeTarget() {
+  const connected = lastKnownState.status === 'connected';
+  if (connected && lastExit) {
+    const cc = (lastExit.cc || '').toUpperCase();
+    if (!lastExit.warp && cc !== 'IR' && COUNTRY_POS[cc]) return [cc, 'از بررسی آی‌پی خروجی'];
+    const viaColo = COLO_CC[(lastExit.colo || '').toUpperCase()];
+    if (viaColo) return [viaColo, `دیتاسنتر کلودفلر ${lastExit.colo}`];
+  }
+  const s = state.currentSettings || {};
+  let asked = '';
+  if (state.engine === 'aether') {
+    if (s.AETHER_HANDSHAKE_VIA && s.AETHER_MASQUE_HTTP2 !== '1' && s.AETHER_IP !== 'v6') asked = s.AETHER_HANDSHAKE_VIA;
+    else if (s.AETHER_PROTOCOL === 'gool' && /^[A-Za-z]{2}$/.test(s.AETHER_NAT64 || '')) asked = s.AETHER_NAT64;
+  } else if (state.engine === 'psiphon') asked = (document.getElementById('psiphon-region') || {}).value || '';
+  asked = asked.toUpperCase();
+  if (COUNTRY_POS[asked]) return [asked, 'طبق تنظیمات'];
+  return [null, connected ? 'کشور خروجی معلوم نیست' : 'بعد از اتصال معلوم می‌شود'];
+}
+function renderRouteMap() {
+  const box = document.getElementById('route-map');
+  if (!box || document.querySelector('.app').dataset.theme !== 'route') return;
+  const [cc, how] = routeTarget();
+  const to = cc && COUNTRY_POS[cc];
+  const from = COUNTRY_POS.IR;
+  const lonMin = to && to[0] < -20 ? -130 : -15, lonMax = to && to[0] > 120 ? 160 : 125;
+  const latMax = 72, latMin = to && to[1] < 0 ? -45 : -5;
+  const W = 400, H = 190;
+  const xy = (lon, lat) => [((lon - lonMin) / (lonMax - lonMin)) * W, ((latMax - lat) / (latMax - latMin)) * H];
+  const M = window.WORLD_MAP; let dots = '';
+  M.rows.forEach((hex, r) => {
+    const lat = M.lat0 - r * M.step - M.step / 2;
+    if (lat > latMax || lat < latMin) return;
+    for (let c = 0; c < M.cols; c++) {
+      const lon = M.lon0 + c * M.step + M.step / 2;
+      if (lon < lonMin || lon > lonMax || !((parseInt(hex[c >> 2], 16) >> (3 - (c & 3))) & 1)) continue;
+      const [x, y] = xy(lon, lat); dots += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6"/>`;
+    }
+  });
+  const [ax, ay] = xy(...from);
+  let line = '';
+  if (to) {
+    const [bx, by] = xy(...to);
+    const lift = Math.max(Math.abs(bx - ax) * 0.35, 30);
+    line = `<path class="rm-line${lastKnownState.status === 'connected' ? ' live' : ''}" d="M${ax},${ay} Q${(ax + bx) / 2},${Math.min(ay, by) - lift} ${bx},${by}"/>`
+      + `<circle class="rm-glow" cx="${bx}" cy="${by}" r="12"/><circle class="rm-to" cx="${bx}" cy="${by}" r="5"/>`;
+  }
+  const lbl = (text, x, y, cls) => `<g class="rm-label ${cls}" data-x="${x}" data-y="${y}"><rect rx="9"/><text direction="rtl"></text></g>`;
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet"><g class="rm-land">${dots}</g>${line}<circle class="rm-from${lastKnownState.status === 'starting' ? ' pulse' : ''}" cx="${ax}" cy="${ay}" r="5"/>`
+    + lbl('', ax, ay, 'from') + (to ? lbl('', ...xy(...to), 'to') : '') + '</svg>';
+  // a pill label beside each end, kept inside the map (it flips above the dot near the bottom edge)
+  const texts = { from: 'مبدأ: ایران', to: cc ? `خروجی: ${COUNTRY_FA[cc] || cc}` : '' };
+  for (const g of box.querySelectorAll('.rm-label')) {
+    const t = g.querySelector('text'); t.textContent = texts[g.classList.contains('to') ? 'to' : 'from'];
+    const b = t.getBBox(); const w = b.width + 14, h = 18;
+    const x = Math.min(Math.max(+g.dataset.x - w / 2, 0), W - w);
+    const y = +g.dataset.y + 10 + h <= H ? +g.dataset.y + 10 : +g.dataset.y - 10 - h;
+    const r = g.querySelector('rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', h);
+    t.setAttribute('x', x + w - 7); t.setAttribute('y', y + 13);
+  }
+  box.setAttribute('aria-label', `نقشه‌ی مسیر از تهران تا ${cc ? COUNTRY_FA[cc] || cc : 'خروجی'}`);
+  document.getElementById('route-exit').textContent = `خروجی: ${cc ? `${COUNTRY_FA[cc] || cc} (${cc})` : 'نامشخص'}`;
+  document.getElementById('route-how').textContent = how;
+}

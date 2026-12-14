@@ -1,4 +1,70 @@
 {
+  "1.25.0": {
+    "fa": [
+      "تنظیمات تازه‌ی هسته‌ی Aether 2.5 در تب «پروتکل»، کارت «خروجی و دست‌دادن»: انتخاب کشور خروجی WARP×2 (از راه NAT64)، دست‌دادن از کشور دیگر برای آی‌پی خارجی با سرعت کامل، و Opener برای رد شدن HTTP/3 از فیلتر.",
+      "حالت اسکن «مخفی» که در هسته وجود نداشت حذف شد و حالت «فقط تأییدشده‌ها» جایش آمد؛ پروفایل‌های Noize «firewall» و «gfw» هم اضافه شدند.",
+      "سه تم تازه: «هاله‌ی تیره»، «شیشه‌ی مایع» و «نقشه و مسیر». تم را از تب «تنظیمات»، کارت «تم» انتخاب کنید؛ همان لحظه روی همه‌ی صفحه‌ها اعمال می‌شود و ظاهر قبلی با نام «کلاسیک» باقی مانده.",
+      "در تم «نقشه و مسیر» یک نقشه‌ی آفلاین مسیر ترافیک را از ایران تا کشور خروجی، با اسم مبدأ و خروجی روی خود نقشه، نشان می‌دهد (بدون هیچ درخواست اینترنتی برای نقشه)، و دور دکمه‌ی اتصال یک حاله هست: هنگام اتصال می‌چرخد، بعد از وصل شدن سبز و ثابت می‌شود و با خطا کوتاه قرمز چشمک می‌زند.",
+      "رفع کامل «Access is denied (os error 5)» در Aether بدون دسترسی ادمین: علت فایل aether-masque.toml و فایل‌های سایفونِ «دست‌دادن از کشور دیگر» بود که اجرای ادمین ساخته بود. حالا قبل از اتصال همه‌ی فایل‌های پوشه‌ی Aether و سایفون بررسی می‌شوند؛ اگر چیزی قفل باشد، برنامه با یک پوشه‌ی تازه‌ی مخصوص حساب شما وصل می‌شود و بعد از هر اجرای ادمین دسترسی همه‌ی فایل‌ها به حساب شما داده می‌شود. اگر هسته‌ای از اجرای ادمین هنوز باز مانده باشد، پیام فارسی روشن نشان داده می‌شود.",
+      "گزینه‌ی «خروجی WARP×2 (NAT64)» فقط با پروتکل WARP×2 (gool) فعال است و با MASQUE و WireGuard دیگر به هسته فرستاده نمی‌شود.",
+      "بخش «حمایت»: کیف پول‌های تازه، به ترتیب USDT (شبکه‌ی TRC20)، ETH، BTC، TRX، SOL و GRAM (تون‌کوین سابق، شبکه‌ی TON)، با شبکه و حداقل مبلغ هر کدام کنار آدرس؛ GRAM حتماً باید با Memo فرستاده شود که دکمه‌ی کپی جدا دارد."
+    ],
+    "en": [
+      "New Aether 2.5 settings in the Protocol tab, \"Exit and handshake\" card: the WARP×2 exit country (through NAT64), a handshake through another country for a foreign exit at full speed, and the Opener that helps HTTP/3 past the filter.",
+      "The \"stealth\" scan mode, which the core never had, is replaced by \"verified\"; the firewall and gfw Noize profiles are added.",
+      "Three new themes: Dark Halo, Liquid Glass and Map & Route. Pick one under Settings › Theme; it applies at once to every screen, and the old look stays as Classic.",
+      "Map & Route shows an offline map of your traffic's path from Iran to the exit country, with both names on the map (no network request for the map), and a halo round the connect button that sweeps while connecting, turns steady green when connected and flashes red on an error.",
+      "Fixed Aether failing with \"Access is denied (os error 5)\" in a normal (non-administrator) run: aether-masque.toml and the Psiphon files of \"handshake via another country\" made in an administrator run were locked. Every file in the Aether and Psiphon folders is now checked before connecting; if any is locked the app connects from a fresh per-user folder, and after each administrator run all files are opened to your account. A core still running from an administrator run gets a clear message.",
+      "The WARP×2 NAT64 exit works only with the WARP×2 (gool) protocol; it is greyed out and no longer sent with MASQUE or WireGuard.",
+      "Support: new wallet addresses, in order USDT (TRC20), ETH, BTC, TRX, SOL and GRAM (formerly Toncoin, on TON), each with its network and minimum amount; GRAM must be sent with its memo, which has its own copy button."
+    ]
+  },
+  "1.22.12": {
+    "fa": [
+      "رفع کامل «Access is denied (os error 5)» در Aether بدون دسترسی ادمین: علت فایل aether-masque.toml و فایل‌های سایفونِ «دست‌دادن از کشور دیگر» بود که اجرای ادمین ساخته بود. حالا قبل از اتصال همه‌ی فایل‌های پوشه‌ی Aether و سایفون بررسی می‌شوند؛ اگر چیزی قفل باشد، برنامه با یک پوشه‌ی تازه‌ی مخصوص حساب شما وصل می‌شود و بعد از هر اجرای ادمین دسترسی همه‌ی فایل‌ها به حساب شما داده می‌شود. اگر هسته‌ای از اجرای ادمین هنوز باز مانده باشد، پیام فارسی روشن نشان داده می‌شود.",
+      "تم «نقشه و مسیر»: دور دکمه‌ی اتصال یک حاله آمده که هنگام اتصال می‌چرخد و تپش دارد، بعد از وصل شدن سبز و ثابت می‌شود، با خطا کوتاه قرمز چشمک می‌زند و در حالت قطع کم‌رنگ است.",
+      "همه‌ی تغییرات 1.22.11 هم در این نسخه هست."
+    ],
+    "en": [
+      "Fixed Aether failing with \"Access is denied (os error 5)\" in a normal (non-administrator) run: aether-masque.toml and the Psiphon files of \"handshake via another country\" made in an administrator run were locked. Every file in the Aether and Psiphon folders is now checked before connecting; if any is locked the app connects from a fresh per-user folder, and after each administrator run all files are opened to your account. A core still running from an administrator run gets a clear message.",
+      "Map & Route theme: a halo round the connect button sweeps and pulses while connecting, turns steady green when connected, flashes red briefly on an error and stays dim when idle.",
+      "Includes everything from 1.22.11."
+    ]
+  },
+  "1.22.11": {
+    "fa": [
+      "رفع وصل‌نشدن Aether با خطای «Access is denied (os error 5)»: هسته‌ی Aether 2.5 فایل هویتش را فقط برای کسی که آن را ساخته باز می‌گذارد؛ فایلی که در اجرای «با دسترسی ادمین» ساخته شده بود، در اجرای عادی باز نمی‌شد. حالا برنامه بعد از هر اجرای ادمین دسترسی این فایل‌ها را به حساب شما هم می‌دهد و اگر فایلی قفل مانده باشد، با یک هویت جدید وصل می‌شود.",
+      "گزینه‌ی «خروجی WARP×2 (NAT64)» فقط با پروتکل WARP×2 (gool) فعال است و با MASQUE و WireGuard دیگر به هسته فرستاده نمی‌شود.",
+      "همه‌ی تغییرات 1.22.10 هم در این نسخه هست."
+    ],
+    "en": [
+      "Fixed Aether never connecting with \"Access is denied (os error 5)\": Aether 2.5 keeps its identity file open only to whoever made it, so a file made while the app ran as administrator could not be opened in a normal run. The app now opens these files to your account after each administrator run, and connects with a new identity if one is still locked.",
+      "The WARP×2 NAT64 exit works only with the WARP×2 (gool) protocol; it is greyed out and no longer sent with MASQUE or WireGuard.",
+      "Includes everything from 1.22.10."
+    ]
+  },
+  "1.22.10": {
+    "fa": [
+      "سه تم تازه: «هاله‌ی تیره»، «شیشه‌ی مایع» و «نقشه و مسیر». انتخاب تم در تب «تنظیمات»، کارت «تم» است و همان لحظه روی همه‌ی صفحه‌ها اعمال می‌شود؛ ظاهر قبلی با نام «کلاسیک» باقی مانده.",
+      "در تم «نقشه و مسیر» یک نقشه‌ی آفلاین مسیر ترافیک را از ایران تا کشور خروجی، با اسم مبدأ و خروجی روی خود نقشه، نشان می‌دهد (بدون هیچ درخواست اینترنتی برای نقشه).",
+      "تنظیمات Aether 2.5 نسخه‌ی 1.22.8 هم در این نسخه هست."
+    ],
+    "en": [
+      "Three new themes: Dark Halo, Liquid Glass and Map & Route. Pick one in More › Settings › Theme; it applies to every screen at once. The old look stays as Classic.",
+      "Map & Route shows an offline map of the route from Iran to the exit country, with both names on the map (no network request for the map).",
+      "Includes the Aether 2.5 settings from 1.22.8."
+    ]
+  },
+  "1.22.8": {
+    "fa": [
+      "تنظیمات تازه‌ی هسته‌ی Aether 2.5 در تب «پروتکل»، کارت «خروجی و دست‌دادن»: انتخاب کشور خروجی WARP×2 (از راه NAT64)، دست‌دادن از کشور دیگر برای آی‌پی خارجی با سرعت کامل، و Opener برای رد شدن HTTP/3 از فیلتر.",
+      "حالت اسکن «مخفی» که در هسته وجود نداشت حذف شد و حالت «فقط تأییدشده‌ها» جایش آمد؛ پروفایل‌های Noize «firewall» و «gfw» هم اضافه شدند."
+    ],
+    "en": [
+      "New Aether 2.5 settings in the Protocol tab, \"Exit and handshake\" card: the WARP×2 exit country (through NAT64), a handshake through another country for a foreign exit at full speed, and the Opener that helps HTTP/3 past the filter.",
+      "The \"stealth\" scan mode, which the core never had, is replaced by \"verified\"; the firewall and gfw Noize profiles are added."
+    ]
+  },
   "1.22.7": {
     "fa": [
       "به‌روزرسانی از داخل برنامه مطمئن‌تر شد: دانلودِ قطع‌شده از همان‌جا ادامه پیدا می‌کند (حتی بعد از بستن برنامه)، چند بار مستقیم و از راه VPN دوباره تلاش می‌شود، و اگر سرور API گیت‌هاب محدود یا فیلتر باشد، از راه دیگری نسخه‌ی جدید پیدا می‌شود.",

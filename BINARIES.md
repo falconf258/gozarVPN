@@ -86,3 +86,7 @@ complete corresponding source is that tag with its submodules. Licences:
 | `android/.../jniLibs/arm64-v8a/libopenvpn.so` | `67EC56578814720E2E76E323D5BADBAB847B7A36AC168061BB8B9AEAD746055F` |
 | `android/.../jniLibs/armeabi-v7a/libovpnexec.so` | `BDCF9C86C268D72B95AB2F18E5CAC55D69D53C6B6C250CDA33B85F0EF18ADCB9` |
 | `android/.../jniLibs/armeabi-v7a/libopenvpn.so` | `AC6E1A1FD899DA63ED9FDC9F9664D0C9D197C73215AAA1006CC689468A4C05E3` |
+
+## Map data
+
+The dot map in the «نقشه و مسیر» (Map & Route) theme is built into the apps (`android/.../ui/ThemeHeroes.kt`, `desktop/src/renderer/worldmap.js`) as a 3-degree land grid made from Natural Earth 1:110m land (`ne_110m_land`), which is in the public domain (https://www.naturalearthdata.com/about/terms-of-use/). The apps make no network request for the map.

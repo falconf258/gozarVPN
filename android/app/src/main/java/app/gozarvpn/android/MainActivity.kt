@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -41,7 +42,14 @@ class MainActivity : ComponentActivity() {
             vm.showMessage("برنامه دفعه‌ی قبل ناگهان بسته شد. دلیلش در تب «لاگ» آمده؛ اگر خواستید آن را کپی کنید و بفرستید.")
         handleIntent(intent)
         setContent {
-            GozarTheme {
+            val theme = vm.repo.state.collectAsState().value.settings.uiTheme
+            GozarTheme(theme) {
+                // system bars follow the theme (Android 15+ draws edge to edge and ignores this)
+                val bars = LocalPalette.current
+                SideEffect {
+                    @Suppress("DEPRECATION") window.statusBarColor = bars.bg.toArgb()
+                    @Suppress("DEPRECATION") window.navigationBarColor = bars.nav.copy(alpha = 1f).toArgb()
+                }
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     Root()
                 }
@@ -145,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onBackground,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    NavigationBar(containerColor = androidx.compose.ui.graphics.Color(0xF20E1118), tonalElevation = 0.dp) {
+                    NavigationBar(containerColor = LocalPalette.current.nav, tonalElevation = 0.dp) {
                         val items = listOf(
                             Triple("خانه", Icons.Filled.Home, 0), Triple("کانفیگ‌ها", Icons.AutoMirrored.Filled.List, 1),
                             Triple("لاگ", Icons.Filled.Menu, 2), Triple("بیشتر", Icons.Filled.Info, 3),

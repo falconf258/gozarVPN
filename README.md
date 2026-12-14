@@ -81,12 +81,14 @@
 
 برنامه رایگان است و رایگان می‌ماند. اگر دوست داشتید از ساخت و نگه‌داری‌اش حمایت کنید:
 
-| شبکه | آدرس |
-|---|---|
-| Tron (TRC20) | `TXh8EGxoGRpdscTqZoAm2LuJHdgQRYZVfC` |
-| Solana | `BwbHCzTcPpznnfa6ST6JtsabmRvVYQDKgKACCyaGsnsR` |
-| Bitcoin | `bc1qtysesd8c0sm2sa4dykhc3l52p9thxn6j06etld` |
-| Ethereum | `0xA84B654E5b22AaF2326a690f06AF4044d6e0a4b3` |
+| ارز · شبکه | آدرس | حداقل |
+|---|---|---|
+| USDT · Tron (TRC20) | `TJr5FR59kid592JvbpNQEWZEDzmbLXpoWH` | 7 USDT |
+| ETH · Ethereum (ERC20) | `0x00101F7efb7665037f92b0503d506746511a66f3` | 0.004 ETH |
+| BTC · Bitcoin (SegWit) | `bc1qh3fyje87gdxqgpfacmcygwrrdqg9dt4qt4lnax` | 0.0001 BTC |
+| TRX · Tron (TRC20) | `TJr5FR59kid592JvbpNQEWZEDzmbLXpoWH` | 5 TRX |
+| SOL · Solana | `5iYTmnPudcBvh4qwzL22QtUg6jjE2yWP1R7W2hgqNMF2` | 0.01 SOL |
+| GRAM (TON) · TON | `EQDu7zFxNer-m7noUaiFfsnSG0df4n3PfqBZEfynKOPKXqBQ` — **Memo: `181709`** (بدون Memo نفرستید) | 0.13 GRAM |
 
 این آدرس‌ها در خود برنامه هم هست (دکمه‌ی «حمایت» در صفحه‌ی اصلی).
 
@@ -193,7 +195,7 @@ use the Windows version.
 
 ## Support the project
 
-The app is free and stays free. Donation addresses (Tron TRC20, Solana, Bitcoin, Ethereum) are in
+The app is free and stays free. Donation addresses (USDT and TRX on Tron TRC20, ETH, BTC, SOL, GRAM on TON with a memo), each with its minimum amount, are in
 the table in the Persian section above and in the app (the Support button on the home screen).
 
 ## Issues and contact

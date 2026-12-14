@@ -512,7 +512,12 @@ function startActiveEngine() {
     psiphon.killLeftovers(aetherExe);
     return psiphonManager.start(aetherExe, currentSettings(), psiphon.launchOptions(store.get('ui'), path.join(app.getPath('userData'), 'psiphon'), aetherExe));
   }
-  return coreManager.start(aetherExe, currentSettings());
+  // Aether 2.5.0 --handshake-via starts psiphon in the chosen region: point it at our psiphon-tunnel-core
+  const via = currentSettings().AETHER_HANDSHAKE_VIA;
+  const viaPsiphon = via && fs.existsSync(psiphon.psiphonExeFor(aetherExe));
+  return coreManager.start(aetherExe, currentSettings(), viaPsiphon
+    ? { env: { AETHER_PSIPHON_BIN: psiphon.psiphonExeFor(aetherExe), AETHER_PSIPHON_DIR: path.join(app.getPath('userData'), 'psiphon') } }
+    : {});
 }
 
 /**

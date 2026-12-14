@@ -128,8 +128,8 @@ fun AetherScreen(vm: AppViewModel, app: AppState) {
             Hint("حالت هوشمند MASQUE، WireGuard و WARP×2 (WARP داخل WARP) را به ترتیب امتحان می‌کند و اولین موردی را که واقعاً کار کرد نگه می‌دارد.")
             H("حالت اسکن")
             ChoiceChips(
-                listOf("turbo" to "سریع", "balanced" to "متعادل", "thorough" to "کامل", "stealth" to "مخفی", "ironclad" to "ironclad"),
-                s.aetherScan.let { if (it == "fast") "turbo" else if (it == "deep") "thorough" else it },
+                listOf("turbo" to "سریع", "balanced" to "متعادل", "thorough" to "کامل", "verified" to "فقط تأییدشده‌ها", "ironclad" to "ironclad"),
+                s.aetherScan.let { if (it == "fast") "turbo" else if (it == "deep") "thorough" else if (it == "stealth") "balanced" else it },
             ) { v -> set { it.copy(aetherScan = v) } }
             H("نسخه‌ی IP")
             ChoiceChips(listOf("4" to "IPv4", "6" to "IPv6", "dual" to "هر دو"), s.aetherIp) { v -> set { it.copy(aetherIp = v) } }
@@ -138,10 +138,10 @@ fun AetherScreen(vm: AppViewModel, app: AppState) {
             H("انتقال و ضد DPI")
             H("مبهم‌سازی (Noize)")
             ChoiceChips(
-                listOf("off" to "خاموش", "light" to "سبک", "balanced" to "متعادل", "aggressive" to "قوی"),
+                listOf("off" to "خاموش", "light" to "سبک", "firewall" to "فایروال", "balanced" to "متعادل", "gfw" to "GFW", "aggressive" to "قوی"),
                 s.aetherNoize.let { if (it == "strong") "aggressive" else it },
             ) { v -> set { it.copy(aetherNoize = v) } }
-            Hint("بسته‌های بی‌معنی و دست‌دادن جعلی می‌فرستد تا DPI تونل را نشناسد.")
+            Hint("بسته‌های بی‌معنی و دست‌دادن جعلی می‌فرستد تا DPI تونل را نشناسد. اگر پیش‌فرض رد نشد، GFW را امتحان کنید.")
             H("Endpoint")
             var manual by remember(s.aetherPeer) { mutableStateOf(s.aetherPeer.isNotBlank()) }
             ChoiceChips(listOf("auto" to "اسکن خودکار", "manual" to "IP دستی"), if (manual) "manual" else "auto") { v ->
@@ -158,6 +158,25 @@ fun AetherScreen(vm: AppViewModel, app: AppState) {
             SettingSwitch("MASQUE روی HTTP/2", "وقتی UDP/QUIC بسته است، MASQUE را روی TCP می‌برد", s.aetherH2) { v -> set { it.copy(aetherH2 = v) } }
             SettingSwitch("اتصال سریع دوباره", "اول همان endpoint سالم قبلی را امتحان می‌کند", s.aetherQuickReconnect) { v -> set { it.copy(aetherQuickReconnect = v) } }
             SettingField("DNS داخل تونل (خالی = 1.1.1.1, 1.0.0.1)", s.aetherDns) { v -> set { it.copy(aetherDns = v) } }
+        }
+        GCard {
+            H("خروجی و دست‌دادن (Aether 2.5)")
+            H("خروجی WARP×2 (NAT64)")
+            ChoiceChips(
+                listOf("auto" to "خودکار", "NL" to "هلند", "GB" to "انگلیس", "FI" to "فنلاند", "US" to "آمریکا", "off" to "مستقیم"),
+                s.aetherNat64,
+            ) { v -> set { it.copy(aetherNat64 = v) } }
+            Hint("فقط برای WARP×2: هاپ داخلی از راه یک NAT64 عمومی در این کشور می‌رود و آی‌پی خروجی شما مال همان کشور می‌شود. «خودکار» اولین کشوری را که جواب بدهد برمی‌دارد. «مستقیم» یعنی مثل نسخه‌های قبل.")
+            H("دست‌دادن از کشور دیگر")
+            ChoiceChips(
+                listOf("" to "خاموش", "DE" to "آلمان", "NL" to "هلند", "GB" to "انگلیس", "FR" to "فرانسه", "US" to "آمریکا"),
+                s.aetherHandshakeVia,
+            ) { v -> set { it.copy(aetherHandshakeVia = v) } }
+            Hint("دست‌دادن اول از راه سایفون در این کشور انجام می‌شود، بعد ترافیک مستقیم و با سرعت کامل می‌رود و آی‌پی خروجی مال همان کشور می‌ماند. از ایران، آلمان جواب می‌دهد. فقط با HTTP/3 کار می‌کند: «MASQUE روی HTTP/2» را خاموش کنید. با IPv6 تنها هم کار نمی‌کند.")
+            if (s.aetherHandshakeVia.isNotBlank() && s.aetherH2) Hint("الان «MASQUE روی HTTP/2» روشن است، پس این گزینه اثری ندارد.")
+            H("Opener")
+            ChoiceChips(listOf("auto" to "خودکار", "stun" to "STUN", "quic-v2" to "QUIC v2", "off" to "خاموش"), s.aetherOpener) { v -> set { it.copy(aetherOpener = v) } }
+            Hint("قبل از هر دست‌دادن HTTP/3 بسته‌ای شبیه تماس صوتی (STUN) یا QUIC v2 می‌فرستد تا فیلتر، جریان UDP را بعد از چند بسته قطع نکند. «خودکار» هر دو را امتحان می‌کند.")
         }
         GCard {
             H("قوانین مسیر")
@@ -204,6 +223,7 @@ fun AetherScreen(vm: AppViewModel, app: AppState) {
                         aetherRouteDirect = d.aetherRouteDirect, aetherNoDataCheck = d.aetherNoDataCheck, aetherTlsGroups = d.aetherTlsGroups,
                         aetherValidateSecs = d.aetherValidateSecs, aetherReconnectSecs = d.aetherReconnectSecs,
                         aetherNoProfileRetry = d.aetherNoProfileRetry, aetherLogLevel = d.aetherLogLevel,
+                        aetherNat64 = d.aetherNat64, aetherHandshakeVia = d.aetherHandshakeVia, aetherOpener = d.aetherOpener,
                     )
                 }
             }) { Text("بازگرداندن همه‌ی تنظیمات Aether به پیش‌فرض") }
@@ -719,6 +739,11 @@ fun MoreScreen(vm: AppViewModel, app: AppState, connected: Boolean, onReconnect:
             Hint("نسخه‌ی $version · رایگان و متن‌باز")
             Text("این برنامه توسط Ali (hermoso) ساخته و نگه‌داری می‌شود.", fontSize = 13.5.sp)
         }
+        GCard {
+            H("ارتباط با سازنده")
+            InfoRow("تلگرام", "@falconf2")
+            InfoRow("ایمیل", "blackidea09@gmail.com")
+        }
         // a newer version is known: a clear row on top that starts the update
         if (AppUpdate.hasNewer(app.settings.updateLatest, version)) GCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -726,6 +751,7 @@ fun MoreScreen(vm: AppViewModel, app: AppState, connected: Boolean, onReconnect:
                 Button({ AppUpdate.startDownload.value = true }) { Text("به‌روزرسانی") }
             }
         }
+        ThemePickerCard(app.settings.uiTheme) { id -> vm.repo.updateSettings { it.copy(uiTheme = id) } }
         TrafficCard()
         UpdateCard(vm, app)
         RoutingCard(vm, app, connected, onReconnect)
@@ -737,11 +763,6 @@ fun MoreScreen(vm: AppViewModel, app: AppState, connected: Boolean, onReconnect:
             InfoRow("روش Tor", torModeLabel(app.settings.torMode))
             InfoRow("پروتکل Aether", app.settings.aetherProtocol)
             Hint("تنظیمات هر موتور در تب «کانفیگ‌ها» است.")
-        }
-        GCard {
-            H("ارتباط با سازنده")
-            InfoRow("تلگرام", "@falconf2")
-            InfoRow("ایمیل", "blackidea09@gmail.com")
         }
         GCard {
             H("درباره‌ی هسته‌ها")

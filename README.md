@@ -39,6 +39,14 @@
   <img src="docs/screenshots/windows-theme-picker.png" width="200" alt="انتخاب تم در تنظیمات">
 </p>
 
+در اندروید:
+
+<p align="center">
+  <img src="docs/screenshots/android-theme-halo.jpg" width="200" alt="تم هاله‌ی تیره در اندروید، وصل">
+  <img src="docs/screenshots/android-theme-glass.jpg" width="200" alt="تم شیشه‌ی مایع در اندروید، وصل">
+  <img src="docs/screenshots/android-theme-picker.jpg" width="200" alt="کارت تم در تب «بیشتر» اندروید">
+</p>
+
 ## موتورهای اتصال
 
 - **Aether**: اتصال WARP و MASQUE کلودفلر
@@ -175,7 +183,7 @@ Themes (Windows 1.25.0, Android 0.16.0 and later): **Dark Halo**, **Liquid Glass
 (an offline map of your traffic's path from Iran to the exit country with both names on it, and a
 halo round the connect button that sweeps while connecting, turns green when connected and flashes
 red on an error) and **Classic** (the old look). Pick one on Android under More › Theme and on
-Windows under Settings › Theme; it applies at once. Screenshots are in the Persian section above.
+Windows under Settings › Theme; it applies at once. Screenshots (Windows and Android) are in the Persian section above.
 
 Aether 2.5 settings ("Exit and handshake" card): WARP×2 exit country through NAT64, handshake
 through another country for a foreign IP at full speed, and Opener to get HTTP/3 past the filter.

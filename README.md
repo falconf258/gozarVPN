@@ -6,19 +6,16 @@
 
 برنامه‌ی رایگان و متن‌باز برای عبور از فیلترینگ، برای **ویندوز** و **اندروید**. چند موتور اتصال در یک برنامه‌ی ساده جمع شده‌اند تا اگر یکی در شبکه‌ی شما کار نکرد، با یک دکمه سراغ دیگری بروید.
 
-<p align="center">
-  <img src="docs/screenshots/android-home.jpg" width="200" alt="صفحه‌ی اصلی اندروید">
-  <img src="docs/screenshots/android-v2ray.jpg" width="200" alt="افزودن کانفیگ در اندروید">
-  <img src="docs/screenshots/android-tor.jpg" width="200" alt="تنظیمات Tor در اندروید">
-  <img src="docs/screenshots/android-psiphon.jpg" width="200" alt="تنظیمات سایفون در اندروید">
-</p>
+<table align="center">
+  <tr>
+    <td align="center"><img src="docs/screenshots/windows-theme-classic.png" width="190" alt="تم کلاسیک"><br>کلاسیک · Classic</td>
+    <td align="center"><img src="docs/screenshots/windows-theme-glass.png" width="190" alt="تم شیشه‌ی مایع"><br>شیشه‌ی مایع · Liquid Glass</td>
+    <td align="center"><img src="docs/screenshots/windows-theme-halo.png" width="190" alt="تم هاله‌ی تیره"><br>هاله‌ی تیره · Dark Halo</td>
+    <td align="center"><img src="docs/screenshots/windows-theme-route.png" width="190" alt="تم نقشه و مسیر"><br>نقشه و مسیر · Map &amp; Route</td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="docs/screenshots/windows-home.png" width="220" alt="صفحه‌ی اصلی ویندوز">
-  <img src="docs/screenshots/windows-configs.png" width="220" alt="کانفیگ‌ها در ویندوز">
-  <img src="docs/screenshots/windows-usage.png" width="220" alt="آمار مصرف داده در ویندوز">
-  <img src="docs/screenshots/windows-settings.png" width="220" alt="مسیر ترافیک در ویندوز">
-</p>
+<p align="center"><a href="docs/SCREENSHOTS.md"><b>عکس‌های بیشتر (ویندوز و اندروید) · More screenshots</b></a></p>
 
 ## تم‌ها
 
@@ -29,23 +26,7 @@
 - **نقشه و مسیر**: نقشه‌ی آفلاین که مسیر ترافیک را از ایران تا کشور خروجی، با اسم مبدأ و خروجی روی خود نقشه، نشان می‌دهد (برای نقشه هیچ درخواست اینترنتی فرستاده نمی‌شود). دور دکمه‌ی اتصال یک حاله هست: هنگام اتصال می‌چرخد، بعد از وصل شدن سبز و ثابت می‌شود و با خطا کوتاه قرمز چشمک می‌زند
 - **کلاسیک**: همان ظاهر نسخه‌های قبل
 
-<p align="center">
-  <img src="docs/screenshots/windows-theme-halo.png" width="200" alt="تم هاله‌ی تیره">
-  <img src="docs/screenshots/windows-theme-glass.png" width="200" alt="تم شیشه‌ی مایع">
-  <img src="docs/screenshots/windows-theme-route.png" width="200" alt="تم نقشه و مسیر با اسم مبدأ و خروجی">
-  <img src="docs/screenshots/windows-theme-classic.png" width="200" alt="تم کلاسیک">
-</p>
-<p align="center">
-  <img src="docs/screenshots/windows-theme-picker.png" width="200" alt="انتخاب تم در تنظیمات">
-</p>
-
-در اندروید:
-
-<p align="center">
-  <img src="docs/screenshots/android-theme-halo.jpg" width="200" alt="تم هاله‌ی تیره در اندروید، وصل">
-  <img src="docs/screenshots/android-theme-glass.jpg" width="200" alt="تم شیشه‌ی مایع در اندروید، وصل">
-  <img src="docs/screenshots/android-theme-picker.jpg" width="200" alt="کارت تم در تب «بیشتر» اندروید">
-</p>
+عکس هر تم در بالای همین صفحه است؛ عکس‌های بیشتر در [صفحه‌ی عکس‌ها](docs/SCREENSHOTS.md).
 
 ## موتورهای اتصال
 
@@ -183,7 +164,7 @@ Themes (Windows 1.25.0, Android 0.16.0 and later): **Dark Halo**, **Liquid Glass
 (an offline map of your traffic's path from Iran to the exit country with both names on it, and a
 halo round the connect button that sweeps while connecting, turns green when connected and flashes
 red on an error) and **Classic** (the old look). Pick one on Android under More › Theme and on
-Windows under Settings › Theme; it applies at once. Screenshots (Windows and Android) are in the Persian section above.
+Windows under Settings › Theme; it applies at once. The four themes are pictured at the top of this page; more screenshots (Windows and Android) are in [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
 Aether 2.5 settings ("Exit and handshake" card): WARP×2 exit country through NAT64, handshake
 through another country for a foreign IP at full speed, and Opener to get HTTP/3 past the filter.
